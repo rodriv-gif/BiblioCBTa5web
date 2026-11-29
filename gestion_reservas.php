@@ -13,7 +13,7 @@ $pagina_activa = "gestion_reservas.php";
 $ahora         = date('Y-m-d H:i:s');
 $error         = '';
 
-// Responde en vivo al buscador de alumnos y trabajadores del bloque inferior (máximo 8 coincidencias)
+// Responde en vivo al buscador de alumnos y trabajadores del filtro de préstamos (máximo 8 coincidencias)
 if (isset($_GET['ajax_lectores']) && $_GET['ajax_lectores'] === '1') {
     $termino = trim($_GET['term'] ?? '');
     if ($termino !== '') {
@@ -348,7 +348,7 @@ if ($estadoActual === 'activas') {
     $condicionEstado = "r.id_estado_reserva = 1 AND r.fecha_limite >= ?";
     $ordenSql        = "r.fecha_limite ASC";
     $tituloTabla     = "Reservas activas";
-    $subtituloTabla  = "Ordenadas por fecha límite más próxima (haz clic en un lector para ver sus préstamos abajo)";
+    $subtituloTabla  = "Ordenadas por fecha límite más próxima (haz clic en un lector para ver sus préstamos arriba)";
     $encabezadoCol4  = "Tiempo restante";
     $usaFecha        = true;
 } elseif ($estadoActual === 'vencidas') {
@@ -460,7 +460,7 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
                 <div class="admin-content">
                     <div class="mb-4">
                         <h1 class="page-title">Gestión de reservas</h1>
-                        <p class="page-subtitle mb-0">Consulta las reservas por estado, confirma el préstamo en mostrador o revisa préstamos por periodo en la parte inferior.</p>
+                        <p class="page-subtitle mb-0">Revisa préstamos por periodo y alumno, consulta las reservas por estado o confirma préstamos en mostrador.</p>
                     </div>
 
                     <?php if ($error !== ''): ?>
@@ -470,6 +470,139 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
                     <?php elseif (isset($_GET['cancelado'])): ?>
                         <div class="alert alert-secondary py-2">La reserva fue cancelada y el ejemplar quedó libre nuevamente.</div>
                     <?php endif; ?>
+
+                    <section id="consulta-prestamos" class="panel p-4 mb-4">
+                        <div class="mb-3">
+                            <h2 class="h6 fw-semibold section-green-title mb-1">Libros prestados por periodo y por alumno</h2>
+                            <p class="small text-secondary mb-0">Elige un rango de fechas para ver el total general, o busca a un alumno por nombre o matrícula para ver sus préstamos.</p>
+                        </div>
+
+                        <form id="formConsultaPeriodo" method="GET" action="gestion_reservas.php#consulta-prestamos" class="row g-3 align-items-end">
+                            <input type="hidden" name="estado" value="<?= htmlspecialchars($estadoActual) ?>" />
+                            <input type="hidden" name="q" value="<?= htmlspecialchars($busqueda) ?>" />
+                            <input type="hidden" name="p" value="<?= $paginaActual ?>" />
+                            <input type="hidden" name="lector" id="codigoLectorOculto" value="<?= htmlspecialchars($lectorFiltro) ?>" />
+
+                            <div class="col-sm-6 col-lg-2">
+                                <label for="fecha_inicio" class="form-label small fw-medium mb-1">Fecha inicial</label>
+                                <input type="date" name="fecha_inicio" id="fecha_inicio" class="form-control" value="<?= htmlspecialchars($fechaInicio) ?>" />
+                            </div>
+
+                            <div class="col-sm-6 col-lg-2">
+                                <label for="fecha_fin" class="form-label small fw-medium mb-1">Fecha final</label>
+                                <input type="date" name="fecha_fin" id="fecha_fin" class="form-control" value="<?= htmlspecialchars($fechaFin) ?>" />
+                            </div>
+
+                            <div class="col-sm-12 col-lg-5">
+                                <label for="buscadorLector" class="form-label small fw-medium mb-1">Buscar alumno o trabajador (opcional)</label>
+                                <div class="reader-search-wrap position-relative">
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white border-end-0">
+                                            <svg class="icon text-secondary"><use href="#i-user" /></svg>
+                                        </span>
+                                        <input
+                                            type="search"
+                                            name="lector_texto"
+                                            id="buscadorLector"
+                                            class="form-control border-start-0"
+                                            value="<?= htmlspecialchars($lectorTexto) ?>"
+                                            placeholder="Escribe nombre, matrícula o clave (vacío = todos)"
+                                            autocomplete="off"
+                                        />
+                                    </div>
+                                    <div id="sugerenciasLector" class="reader-suggestions d-none"></div>
+                                </div>
+                            </div>
+
+                            <div class="col-sm-12 col-lg-3 d-flex gap-2">
+                                <button type="submit" class="btn btn-brand flex-grow-1 text-nowrap">Consultar</button>
+                                <?php if ($mostrarResumenPrestamos): ?>
+                                    <a href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>" class="btn btn-outline-brand text-nowrap">Limpiar</a>
+                                <?php endif; ?>
+                            </div>
+                        </form>
+
+                        <?php if ($mostrarResumenPrestamos): ?>
+                            <?php
+                            if ($fechaInicio !== '' && $fechaFin !== '') {
+                                $textoRango = 'Periodo: del ' . date('d/m/Y', strtotime($fechaInicio)) . ' al ' . date('d/m/Y', strtotime($fechaFin));
+                            } elseif ($fechaInicio !== '') {
+                                $textoRango = 'Periodo: desde el ' . date('d/m/Y', strtotime($fechaInicio));
+                            } elseif ($fechaFin !== '') {
+                                $textoRango = 'Periodo: hasta el ' . date('d/m/Y', strtotime($fechaFin));
+                            } else {
+                                $textoRango = 'Periodo: todo su historial (puedes elegir fechas arriba para acotar)';
+                            }
+                            ?>
+                            <div class="resultado-periodo-box mt-4">
+                                <div class="resultado-periodo-banner">
+                                    <span class="resultado-periodo-numero"><?= $totalPrestadosPeriodo ?></span>
+                                    <div>
+                                        <span class="resultado-periodo-titulo">
+                                            <?= $totalPrestadosPeriodo === 1 ? 'libro prestado' : 'libros prestados' ?>
+                                            <?php if ($nombreLectorSeleccionado !== ''): ?>
+                                                a <strong><?= htmlspecialchars($nombreLectorSeleccionado) ?></strong>
+                                            <?php elseif ($lectorTexto !== ''): ?>
+                                                para la búsqueda <strong>«<?= htmlspecialchars($lectorTexto) ?>»</strong>
+                                            <?php else: ?>
+                                                en total en la biblioteca
+                                            <?php endif; ?>
+                                        </span>
+                                        <span class="resultado-periodo-subtitulo"><?= htmlspecialchars($textoRango) ?></span>
+                                    </div>
+                                </div>
+
+                                <?php if ($totalPrestadosPeriodo > 0): ?>
+                                    <div class="table-responsive period-table-wrap mt-3">
+                                        <table class="table table-sm table-hover table-lib align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Lector</th>
+                                                    <th>Libro</th>
+                                                    <th>Fecha de préstamo</th>
+                                                    <th>Estado</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <?php foreach ($listaPrestamosPeriodo as $prest): ?>
+                                                    <?php
+                                                    $esTrabP     = !empty($prest['numero_control']);
+                                                    $codLectorP  = $esTrabP ? ('T-' . (int)$prest['numero_control']) : ('A-' . (int)$prest['matricula']);
+                                                    $claveTextoP = $esTrabP ? $prest['numero_control'] : $prest['matricula'];
+                                                    $rolTextoP   = $esTrabP ? 'Trabajador' : 'Alumno';
+                                                    $estIdP      = (int)$prest['id_estado_prestamo'];
+                                                    ?>
+                                                    <tr>
+                                                        <td>
+                                                            <a
+                                                                href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>&fecha_inicio=<?= urlencode($fechaInicio) ?>&fecha_fin=<?= urlencode($fechaFin) ?>&lector=<?= urlencode($codLectorP) ?>#consulta-prestamos"
+                                                                class="reader-click-link"
+                                                            >
+                                                                <?= htmlspecialchars($prest['nombre_lector'] ?? 'Sin nombre') ?>
+                                                            </a>
+                                                            <span class="sub"><?= htmlspecialchars((string)$claveTextoP) ?> · <?= $rolTextoP ?></span>
+                                                        </td>
+                                                        <td>
+                                                            <span class="fw-medium"><?= htmlspecialchars($prest['titulo_libro']) ?></span>
+                                                            <span class="sub">Ejemplar #<?= (int)$prest['id_ejemplar'] ?></span>
+                                                        </td>
+                                                        <td><?= date('d/m/Y', strtotime($prest['fecha_prestamo'])) ?></td>
+                                                        <td>
+                                                            <?php if ($estIdP === 2): ?>
+                                                                <span class="tag tag-ok"><?= htmlspecialchars($prest['nombre_estado']) ?></span>
+                                                            <?php else: ?>
+                                                                <span class="tag tag-off"><?= htmlspecialchars($prest['nombre_estado']) ?></span>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </section>
 
                     <div class="panel p-3 mb-4">
                         <form method="GET" action="gestion_reservas.php" class="search-bar-clean d-flex flex-column flex-sm-row gap-2 mb-3">
@@ -646,139 +779,6 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
                             </ul>
                         </nav>
                     <?php endif; ?>
-
-                    <section id="consulta-prestamos" class="panel p-4 mt-4">
-                        <div class="mb-3">
-                            <h2 class="h6 fw-semibold section-green-title mb-1">Libros prestados por periodo y por alumno</h2>
-                            <p class="small text-secondary mb-0">Elige un rango de fechas para ver el total general, o busca a un alumno por nombre o matrícula para ver sus préstamos.</p>
-                        </div>
-
-                        <form id="formConsultaPeriodo" method="GET" action="gestion_reservas.php#consulta-prestamos" class="row g-3 align-items-end">
-                            <input type="hidden" name="estado" value="<?= htmlspecialchars($estadoActual) ?>" />
-                            <input type="hidden" name="q" value="<?= htmlspecialchars($busqueda) ?>" />
-                            <input type="hidden" name="p" value="<?= $paginaActual ?>" />
-                            <input type="hidden" name="lector" id="codigoLectorOculto" value="<?= htmlspecialchars($lectorFiltro) ?>" />
-
-                            <div class="col-sm-6 col-lg-2">
-                                <label for="fecha_inicio" class="form-label small fw-medium mb-1">Fecha inicial</label>
-                                <input type="date" name="fecha_inicio" id="fecha_inicio" class="form-control" value="<?= htmlspecialchars($fechaInicio) ?>" />
-                            </div>
-
-                            <div class="col-sm-6 col-lg-2">
-                                <label for="fecha_fin" class="form-label small fw-medium mb-1">Fecha final</label>
-                                <input type="date" name="fecha_fin" id="fecha_fin" class="form-control" value="<?= htmlspecialchars($fechaFin) ?>" />
-                            </div>
-
-                            <div class="col-sm-12 col-lg-5">
-                                <label for="buscadorLector" class="form-label small fw-medium mb-1">Buscar alumno o trabajador (opcional)</label>
-                                <div class="reader-search-wrap position-relative">
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-white border-end-0">
-                                            <svg class="icon text-secondary"><use href="#i-user" /></svg>
-                                        </span>
-                                        <input
-                                            type="search"
-                                            name="lector_texto"
-                                            id="buscadorLector"
-                                            class="form-control border-start-0"
-                                            value="<?= htmlspecialchars($lectorTexto) ?>"
-                                            placeholder="Escribe nombre, matrícula o clave (vacío = todos)"
-                                            autocomplete="off"
-                                        />
-                                    </div>
-                                    <div id="sugerenciasLector" class="reader-suggestions d-none"></div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-12 col-lg-3 d-flex gap-2">
-                                <button type="submit" class="btn btn-brand flex-grow-1 text-nowrap">Consultar</button>
-                                <?php if ($mostrarResumenPrestamos): ?>
-                                    <a href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>" class="btn btn-outline-brand text-nowrap">Limpiar</a>
-                                <?php endif; ?>
-                            </div>
-                        </form>
-
-                        <?php if ($mostrarResumenPrestamos): ?>
-                            <?php
-                            if ($fechaInicio !== '' && $fechaFin !== '') {
-                                $textoRango = 'Periodo: del ' . date('d/m/Y', strtotime($fechaInicio)) . ' al ' . date('d/m/Y', strtotime($fechaFin));
-                            } elseif ($fechaInicio !== '') {
-                                $textoRango = 'Periodo: desde el ' . date('d/m/Y', strtotime($fechaInicio));
-                            } elseif ($fechaFin !== '') {
-                                $textoRango = 'Periodo: hasta el ' . date('d/m/Y', strtotime($fechaFin));
-                            } else {
-                                $textoRango = 'Periodo: todo su historial (puedes elegir fechas arriba para acotar)';
-                            }
-                            ?>
-                            <div class="resultado-periodo-box mt-4">
-                                <div class="resultado-periodo-banner">
-                                    <span class="resultado-periodo-numero"><?= $totalPrestadosPeriodo ?></span>
-                                    <div>
-                                        <span class="resultado-periodo-titulo">
-                                            <?= $totalPrestadosPeriodo === 1 ? 'libro prestado' : 'libros prestados' ?>
-                                            <?php if ($nombreLectorSeleccionado !== ''): ?>
-                                                a <strong><?= htmlspecialchars($nombreLectorSeleccionado) ?></strong>
-                                            <?php elseif ($lectorTexto !== ''): ?>
-                                                para la búsqueda <strong>«<?= htmlspecialchars($lectorTexto) ?>»</strong>
-                                            <?php else: ?>
-                                                en total en la biblioteca
-                                            <?php endif; ?>
-                                        </span>
-                                        <span class="resultado-periodo-subtitulo"><?= htmlspecialchars($textoRango) ?></span>
-                                    </div>
-                                </div>
-
-                                <?php if ($totalPrestadosPeriodo > 0): ?>
-                                    <div class="table-responsive period-table-wrap mt-3">
-                                        <table class="table table-sm table-hover table-lib align-middle mb-0">
-                                            <thead>
-                                                <tr>
-                                                    <th>Lector</th>
-                                                    <th>Libro</th>
-                                                    <th>Fecha de préstamo</th>
-                                                    <th>Estado</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <?php foreach ($listaPrestamosPeriodo as $prest): ?>
-                                                    <?php
-                                                    $esTrabP     = !empty($prest['numero_control']);
-                                                    $codLectorP  = $esTrabP ? ('T-' . (int)$prest['numero_control']) : ('A-' . (int)$prest['matricula']);
-                                                    $claveTextoP = $esTrabP ? $prest['numero_control'] : $prest['matricula'];
-                                                    $rolTextoP   = $esTrabP ? 'Trabajador' : 'Alumno';
-                                                    $estIdP      = (int)$prest['id_estado_prestamo'];
-                                                    ?>
-                                                    <tr>
-                                                        <td>
-                                                            <a
-                                                                href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>&fecha_inicio=<?= urlencode($fechaInicio) ?>&fecha_fin=<?= urlencode($fechaFin) ?>&lector=<?= urlencode($codLectorP) ?>#consulta-prestamos"
-                                                                class="reader-click-link"
-                                                            >
-                                                                <?= htmlspecialchars($prest['nombre_lector'] ?? 'Sin nombre') ?>
-                                                            </a>
-                                                            <span class="sub"><?= htmlspecialchars((string)$claveTextoP) ?> · <?= $rolTextoP ?></span>
-                                                        </td>
-                                                        <td>
-                                                            <span class="fw-medium"><?= htmlspecialchars($prest['titulo_libro']) ?></span>
-                                                            <span class="sub">Ejemplar #<?= (int)$prest['id_ejemplar'] ?></span>
-                                                        </td>
-                                                        <td><?= date('d/m/Y', strtotime($prest['fecha_prestamo'])) ?></td>
-                                                        <td>
-                                                            <?php if ($estIdP === 2): ?>
-                                                                <span class="tag tag-ok"><?= htmlspecialchars($prest['nombre_estado']) ?></span>
-                                                            <?php else: ?>
-                                                                <span class="tag tag-off"><?= htmlspecialchars($prest['nombre_estado']) ?></span>
-                                                            <?php endif; ?>
-                                                        </td>
-                                                    </tr>
-                                                <?php endforeach; ?>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
-                    </section>
                 </div>
             </main>
         </div>
