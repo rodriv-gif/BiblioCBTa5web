@@ -449,6 +449,7 @@ try {
         <?php if (is_readable(__DIR__ . "/css/bibliotecario.css")): ?>
         <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= filemtime(__DIR__ . '/css/bibliotecario.css') ?>" />
         <?php endif; ?>
+        <link rel="stylesheet" href="./css/datos_biblioteca.css?v=<?= filemtime(__DIR__ . '/css/datos_biblioteca.css') ?>" />
         <style id="diseno-biblioteca"><?php readfile(__DIR__ . "/css/biblioteca_preguntas.css"); ?></style>
 
 

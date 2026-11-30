@@ -14,29 +14,33 @@ $clave = "";
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $clave = trim($_POST["matricula"]);
 
-    // Se busca la cuenta por matrícula (alumno) o por número de control (trabajador)
-    $consulta = mysqli_prepare($conexion, "SELECT id_cuenta, id_pregunta, activa FROM tblcuentas_lector WHERE matricula = ? OR numero_control = ?");
-    mysqli_stmt_bind_param($consulta, "ss", $clave, $clave);
-    mysqli_stmt_execute($consulta);
-    $cuenta = mysqli_fetch_assoc(mysqli_stmt_get_result($consulta));
-
-    // La clave debe ser solo números, y la cuenta debe existir y estar activada
-    if (!ctype_digit($clave) || !$cuenta || $cuenta["activa"] != 1) {
-        $error = "No encontramos una cuenta activa con esa matrícula o clave.";
-    } elseif (!$cuenta["id_pregunta"]) {
-        // Las cuentas antiguas no tienen pregunta de seguridad, así que no pueden recuperarla aquí
-        $error = "Tu cuenta no tiene pregunta de seguridad. Acércate a la biblioteca.";
-    } elseif (intentos_recuperacion($conexion, $clave) >= 3) {
-        // Si ya falló 3 veces en los últimos 15 minutos, se manda a la pantalla de bloqueo
-        header("Location: recuperar_bloqueado.php");
-        exit();
+    if (!ctype_digit($clave)) {
+        $error = "Escribe solo números.";
     } else {
-        // Todo bien: se guarda qué cuenta se recupera y se pasa a la pregunta de seguridad
-        $_SESSION["recuperar_cuenta"] = $cuenta["id_cuenta"];
-        $_SESSION["recuperar_clave"] = $clave;
-        unset($_SESSION["recuperar_ok"]);
-        header("Location: recuperar_pregunta.php");
-        exit();
+        // Se busca la cuenta por matrícula (alumno) o por número de control (trabajador)
+        $consulta = mysqli_prepare($conexion, "SELECT id_cuenta, id_pregunta, activa FROM tblcuentas_lector WHERE matricula = ? OR numero_control = ?");
+        mysqli_stmt_bind_param($consulta, "ss", $clave, $clave);
+        mysqli_stmt_execute($consulta);
+        $cuenta = mysqli_fetch_assoc(mysqli_stmt_get_result($consulta));
+
+        // La cuenta debe existir y estar activada
+        if (!$cuenta || $cuenta["activa"] != 1) {
+            $error = "No encontramos una cuenta activa con esa matrícula o clave.";
+        } elseif (!$cuenta["id_pregunta"]) {
+            // Las cuentas antiguas no tienen pregunta de seguridad, así que no pueden recuperarla aquí
+            $error = "Tu cuenta no tiene pregunta de seguridad. Acércate a la biblioteca.";
+        } elseif (intentos_recuperacion($conexion, $clave) >= 3) {
+            // Si ya falló 3 veces en los últimos 15 minutos, se manda a la pantalla de bloqueo
+            header("Location: recuperar_bloqueado.php");
+            exit();
+        } else {
+            // Todo bien: se guarda qué cuenta se recupera y se pasa a la pregunta de seguridad
+            $_SESSION["recuperar_cuenta"] = $cuenta["id_cuenta"];
+            $_SESSION["recuperar_clave"] = $clave;
+            unset($_SESSION["recuperar_ok"]);
+            header("Location: recuperar_pregunta.php");
+            exit();
+        }
     }
 }
 ?>
@@ -255,6 +259,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                         class="form-control"
                                         placeholder="Escribe tu matrícula o clave"
                                         value="<?= htmlspecialchars($clave) ?>"
+                                        inputmode="numeric"
+                                        pattern="[0-9]+"
+                                        title="Escribe solo números"
                                         autocomplete="username"
                                         required
                                     />

@@ -189,6 +189,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
 
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/bibliotecario.css" />
+        <link rel="stylesheet" href="./css/datos_biblioteca.css" />
         <link rel="stylesheet" href="./css/biblioteca_horarios.css" />
 
     </head>

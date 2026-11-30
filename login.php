@@ -24,73 +24,77 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST["password"];
     $ahora = date("Y-m-d H:i:s");
 
-    // 1. Bloqueo: 5 intentos fallidos en los últimos 10 minutos
-    $desde = date("Y-m-d H:i:s", time() - 600);
-    $consulta = mysqli_prepare($conexion, "SELECT COUNT(*) FROM tblintentos_acceso WHERE clave_acceso = ? AND exitoso = 0 AND fecha_intento >= ?");
-    mysqli_stmt_bind_param($consulta, "ss", $clave, $desde);
-    mysqli_stmt_execute($consulta);
-    $fila = mysqli_fetch_row(mysqli_stmt_get_result($consulta));
-
-    if ($fila[0] >= 5) {
-        $error = "Demasiados intentos fallidos. Intenta de nuevo en 10 minutos.";
+    if (strlen($password) < 8) {
+        $error = "La contraseña debe tener mínimo 8 caracteres.";
     } else {
-        $destino = "";
-
-        // 2. ¿Es bibliotecario? (se busca por usuario)
-        $consulta = mysqli_prepare($conexion, "SELECT id_bibliotecario, id_perfil, usuario, contrasenia FROM tblbibliotecario WHERE usuario = ?");
-        mysqli_stmt_bind_param($consulta, "s", $clave);
+        // 1. Bloqueo: 5 intentos fallidos en los últimos 10 minutos
+        $desde = date("Y-m-d H:i:s", time() - 600);
+        $consulta = mysqli_prepare($conexion, "SELECT COUNT(*) FROM tblintentos_acceso WHERE clave_acceso = ? AND exitoso = 0 AND fecha_intento >= ?");
+        mysqli_stmt_bind_param($consulta, "ss", $clave, $desde);
         mysqli_stmt_execute($consulta);
-        $bibliotecario = mysqli_fetch_assoc(mysqli_stmt_get_result($consulta));
+        $fila = mysqli_fetch_row(mysqli_stmt_get_result($consulta));
 
-        if ($bibliotecario && contrasenia_correcta($password, $bibliotecario["contrasenia"])) {
-            $_SESSION["tipo"] = "bibliotecario";
-            $_SESSION["id_bibliotecario"] = $bibliotecario["id_bibliotecario"];
-            $_SESSION["id_perfil"] = $bibliotecario["id_perfil"];
-            $_SESSION["nombre"] = $bibliotecario["usuario"];
-            $destino = "gestion_reservas.php";
+        if ($fila[0] >= 5) {
+            $error = "Demasiados intentos fallidos. Intenta de nuevo en 10 minutos.";
         } else {
-            // 3. ¿Es alumno o docente? (se busca por matrícula o número de control)
-            $consulta = mysqli_prepare(
-                $conexion,
-                "SELECT c.id_cuenta, c.matricula, c.numero_control, c.contrasenia, c.activa,
-                        COALESCE(a.nombre, t.nombre) AS nombre,
-                        COALESCE(a.estado, t.estado) AS estado
-                 FROM tblcuentas_lector c
-                 LEFT JOIN tblalumnos a ON a.matricula = c.matricula
-                 LEFT JOIN tbltrabajadores t ON t.numero_control = c.numero_control
-                 WHERE c.matricula = ? OR c.numero_control = ?"
-            );
-            mysqli_stmt_bind_param($consulta, "ss", $clave, $clave);
+            $destino = "";
+
+            // 2. ¿Es bibliotecario? (se busca por usuario)
+            $consulta = mysqli_prepare($conexion, "SELECT id_bibliotecario, id_perfil, usuario, contrasenia FROM tblbibliotecario WHERE usuario = ?");
+            mysqli_stmt_bind_param($consulta, "s", $clave);
             mysqli_stmt_execute($consulta);
-            $lector = mysqli_fetch_assoc(mysqli_stmt_get_result($consulta));
+            $bibliotecario = mysqli_fetch_assoc(mysqli_stmt_get_result($consulta));
 
-            if ($lector && contrasenia_correcta($password, $lector["contrasenia"])) {
-                if ($lector["activa"] != 1) {
-                    $error = "Tu cuenta aún no está activada. Revisa tu correo y abre el enlace de activación.";
-                } elseif ($lector["estado"] !== "Activo") {
-                    $error = "Tu cuenta está inactiva. Acércate a la biblioteca.";
-                } else {
-                    $_SESSION["tipo"] = "lector";
-                    $_SESSION["id_cuenta"] = $lector["id_cuenta"];
-                    $_SESSION["matricula"] = $lector["matricula"];
-                    $_SESSION["numero_control"] = $lector["numero_control"];
-                    $_SESSION["nombre"] = $lector["nombre"];
-                    $destino = "mi_cuenta.php";
-                }
+            if ($bibliotecario && contrasenia_correcta($password, $bibliotecario["contrasenia"])) {
+                $_SESSION["tipo"] = "bibliotecario";
+                $_SESSION["id_bibliotecario"] = $bibliotecario["id_bibliotecario"];
+                $_SESSION["id_perfil"] = $bibliotecario["id_perfil"];
+                $_SESSION["nombre"] = $bibliotecario["usuario"];
+                $destino = "gestion_reservas.php";
             } else {
-                $error = "Matrícula, clave o contraseña incorrectos.";
+                // 3. ¿Es alumno o docente? (se busca por matrícula o número de control)
+                $consulta = mysqli_prepare(
+                    $conexion,
+                    "SELECT c.id_cuenta, c.matricula, c.numero_control, c.contrasenia, c.activa,
+                            COALESCE(a.nombre, t.nombre) AS nombre,
+                            COALESCE(a.estado, t.estado) AS estado
+                     FROM tblcuentas_lector c
+                     LEFT JOIN tblalumnos a ON a.matricula = c.matricula
+                     LEFT JOIN tbltrabajadores t ON t.numero_control = c.numero_control
+                     WHERE c.matricula = ? OR c.numero_control = ?"
+                );
+                mysqli_stmt_bind_param($consulta, "ss", $clave, $clave);
+                mysqli_stmt_execute($consulta);
+                $lector = mysqli_fetch_assoc(mysqli_stmt_get_result($consulta));
+
+                if ($lector && contrasenia_correcta($password, $lector["contrasenia"])) {
+                    if ($lector["activa"] != 1) {
+                        $error = "Tu cuenta aún no está activada. Revisa tu correo y abre el enlace de activación.";
+                    } elseif ($lector["estado"] !== "Activo") {
+                        $error = "Tu cuenta está inactiva. Acércate a la biblioteca.";
+                    } else {
+                        $_SESSION["tipo"] = "lector";
+                        $_SESSION["id_cuenta"] = $lector["id_cuenta"];
+                        $_SESSION["matricula"] = $lector["matricula"];
+                        $_SESSION["numero_control"] = $lector["numero_control"];
+                        $_SESSION["nombre"] = $lector["nombre"];
+                        $destino = "mi_cuenta.php";
+                    }
+                } else {
+                    $error = "Matrícula, clave o contraseña incorrectos.";
+                }
             }
-        }
 
-        // 4. Se guarda el intento y, si fue correcto, se entra
-        $exitoso = $destino !== "" ? 1 : 0;
-        $consulta = mysqli_prepare($conexion, "INSERT INTO tblintentos_acceso (clave_acceso, exitoso, fecha_intento) VALUES (?, ?, ?)");
-        mysqli_stmt_bind_param($consulta, "sis", $clave, $exitoso, $ahora);
-        mysqli_stmt_execute($consulta);
+            // 4. Se guarda el intento y, si fue correcto, se entra
+            $exitoso = $destino !== "" ? 1 : 0;
+            $consulta = mysqli_prepare($conexion, "INSERT INTO tblintentos_acceso (clave_acceso, exitoso, fecha_intento) VALUES (?, ?, ?)");
+            mysqli_stmt_bind_param($consulta, "sis", $clave, $exitoso, $ahora);
+            mysqli_stmt_execute($consulta);
 
-        if ($destino !== "") {
-            header("Location: " . $destino);
-            exit();
+            if ($destino !== "") {
+                header("Location: " . $destino);
+                exit();
+            }
         }
     }
 }
@@ -160,7 +164,7 @@ $texto_info = "Entra con tu matrícula o clave para consultar el catálogo, rese
                                 <label for="password" class="field-label d-block">Contraseña</label>
                                 <div class="field-group">
                                     <svg class="icon field-icon"><use href="#i-lock" /></svg>
-                                    <input type="password" id="password" name="password" class="form-control" placeholder="Escribe tu contraseña" autocomplete="current-password" required />
+                                    <input type="password" id="password" name="password" class="form-control" placeholder="Escribe tu contraseña" minlength="8" autocomplete="current-password" required />
                                     <button type="button" class="toggle-password d-flex align-items-center justify-content-center bg-transparent border-0" data-target="password" aria-label="Mostrar contraseña">
                                         <svg class="icon"><use href="#i-eye" /></svg>
                                     </button>
