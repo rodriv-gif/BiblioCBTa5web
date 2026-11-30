@@ -85,56 +85,50 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
     if (!is_string($token) || !hash_equals($_SESSION["csrf_horario"], $token)) {
         $error = "El formulario no es válido.";
     } else {
+        $apartado = $_POST["apartado"] ?? "";
+        $grupos = ["informacion" => ["descripcion_biblioteca", "mision", "vision"], "contacto" => ["ubicacion", "telefono", "correo"], "horario" => ["hora_apertura", "hora_cierre"], "cierre" => ["cierre_inicio", "cierre_fin", "cierre_nota"]];
+        $limites = ["descripcion_biblioteca"=>3000,"mision"=>3000,"vision"=>3000,"ubicacion"=>255,"telefono"=>40,"correo"=>254,"cierre_nota"=>500,"hora_apertura"=>5,"hora_cierre"=>5,"cierre_inicio"=>10,"cierre_fin"=>10];
         $datos = [];
-        foreach (["descripcion_biblioteca", "mision", "vision", "ubicacion", "telefono", "correo", "hora_apertura", "hora_cierre",
-                  "cierre_inicio", "cierre_fin", "cierre_nota"] as $campo) {
-            $valor = $_POST[$campo] ?? "";
-            if (!is_string($valor)) {
-                $error = "Los datos del formulario no son válidos.";
-                break;
+        $idBibliotecario = (int) ($_SESSION["id_bibliotecario"] ?? 0);
+        if (!is_string($apartado) || !isset($grupos[$apartado]) || $idBibliotecario <= 0) {
+            $error = "Apartado o sesión no válidos.";
+        } else {
+            foreach ($grupos[$apartado] as $campo) {
+                $valor = $_POST[$campo] ?? null;
+                if (!is_string($valor) || mb_strlen(trim($valor), "UTF-8") > $limites[$campo]) { $error = "Datos no válidos."; break; }
+                $datos[$campo] = trim($valor);
             }
-            $datos[$campo] = trim($valor);
         }
         if ($error === "") {
-            $datos["fin_de_semana_cerrado"] = (int) (($_POST["fin_de_semana_cerrado"] ?? "") === "1");
-             $informacionBiblioteca = array_replace($informacionBiblioteca, $datos);
-            $idBibliotecario = (int) ($_SESSION["id_bibliotecario"] ?? 0);
-            $apertura = $datos["hora_apertura"];
-            $fin = $datos["hora_cierre"];
-            $desde = $datos["cierre_inicio"];
-            $hasta = $datos["cierre_fin"];
-            $nota = $datos["cierre_nota"];
-            $formatoHora = '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D';
-            $fechaValida = function ($fecha) {
-                $obj = DateTime::createFromFormat("!Y-m-d", $fecha);
-                return $obj && $obj->format("Y-m-d") === $fecha;
-            };
-            if ($idBibliotecario <= 0 || $datos["ubicacion"] === "") {
-                $error = "Verifica la dirección y la sesión.";
-            } elseif ($datos["descripcion_biblioteca"] === "" || $datos["mision"] === "" || $datos["vision"] === "") {
-                $error = "Completa la descripción, misión y visión.";
-            } elseif (mb_strlen($datos["descripcion_biblioteca"], "UTF-8") > 3000 || mb_strlen($datos["mision"], "UTF-8") > 3000 || mb_strlen($datos["vision"], "UTF-8") > 3000 || mb_strlen($datos["ubicacion"], "UTF-8") > 255 || mb_strlen($datos["telefono"], "UTF-8") > 40 || mb_strlen($datos["correo"], "UTF-8") > 254 || mb_strlen($nota, "UTF-8") > 500) {
-                $error = "Uno de los campos supera la longitud permitida.";
-            } elseif (!preg_match($formatoHora, $apertura) || !preg_match($formatoHora, $fin) || $apertura >= $fin) {
-                $error = "La hora de cierre debe ser posterior a la apertura.";
-            } elseif ($datos["correo"] !== "" && !filter_var($datos["correo"], FILTER_VALIDATE_EMAIL)) {
-                $error = "Escribe un correo válido.";
-            } elseif (($desde === "") !== ($hasta === "") || ($desde !== "" && (!$fechaValida($desde) || !$fechaValida($hasta) || $desde > $hasta))) {
-                $error = "Indica un periodo de cierre válido o deja ambas fechas vacías.";
-            } elseif ($desde === "" && $nota !== "") {
-                $error = "Indica las fechas para guardar una nota de cierre.";
+            if ($apartado === "informacion" && in_array("", $datos, true)) $error = "Completa la descripción, misión y visión.";
+            if ($apartado === "contacto" && ($datos["ubicacion"] === "" || ($datos["correo"] !== "" && !filter_var($datos["correo"], FILTER_VALIDATE_EMAIL)))) $error = "Verifica la dirección y el correo.";
+            if ($apartado === "horario") {
+                $apertura = $datos["hora_apertura"]; $fin = $datos["hora_cierre"];
+                $datos["fin_de_semana_cerrado"] = (int)(($_POST["fin_de_semana_cerrado"] ?? "") === "1");
+                if (!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $apertura) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $fin) || $apertura >= $fin) $error = "Verifica las horas de atención.";
             }
+            if ($apartado === "cierre") {
+                $desde = $datos["cierre_inicio"]; $hasta = $datos["cierre_fin"]; $nota = $datos["cierre_nota"];
+                $fechaValida = function($f) { $d = DateTime::createFromFormat("!Y-m-d", $f); return $d && $d->format("Y-m-d") === $f; };
+                if (($desde === "") !== ($hasta === "") || ($desde !== "" && (!$fechaValida($desde) || !$fechaValida($hasta) || $desde > $hasta)) || ($desde === "" && $nota !== "")) $error = "Indica un periodo de cierre válido o deja ambas fechas y nota vacías.";
+            }
+            $informacionBiblioteca = array_replace($informacionBiblioteca, $datos);
         }
         if ($error === "") {
             try {
                 mysqli_begin_transaction($conexion);
-                $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET descripcion = ?, mision = ?, vision = ?, direccion = ?,
-                    telefono = ?, correo = ?, fecha_actualizada = NOW(), id_bibliotecario = ?
-                    WHERE id_biblioteca = ?");
-                mysqli_stmt_bind_param($consulta, "ssssssii", $datos["descripcion_biblioteca"], $datos["mision"], $datos["vision"], $datos["ubicacion"], $datos["telefono"], $datos["correo"], $idBibliotecario, $idBiblioteca);
-                mysqli_stmt_execute($consulta);
-                mysqli_stmt_close($consulta);
-
+                if ($apartado === "informacion") {
+                    $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET descripcion=?, mision=?, vision=?, fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
+                    mysqli_stmt_bind_param($consulta,"sssii",$datos["descripcion_biblioteca"],$datos["mision"],$datos["vision"],$idBibliotecario,$idBiblioteca);
+                } elseif ($apartado === "contacto") {
+                    $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET direccion=?, telefono=?, correo=?, fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
+                    mysqli_stmt_bind_param($consulta,"sssii",$datos["ubicacion"],$datos["telefono"],$datos["correo"],$idBibliotecario,$idBiblioteca);
+                } else {
+                    $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
+                    mysqli_stmt_bind_param($consulta,"ii",$idBibliotecario,$idBiblioteca);
+                }
+                mysqli_stmt_execute($consulta); mysqli_stmt_close($consulta);
+                if ($apartado === "horario") {
                 $consulta = mysqli_prepare($conexion, "INSERT INTO tblhorarios_biblioteca
                     (dia_semana, hora_apertura, hora_cierre, cerrado) VALUES (?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE hora_apertura = VALUES(hora_apertura),
@@ -148,6 +142,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                 }
                 mysqli_stmt_close($consulta);
 
+                }
+                if ($apartado === "cierre") {
                 if ($desde !== "") {
                     if ($idCierre > 0) {
                         $consulta = mysqli_prepare($conexion, "UPDATE tblcierres_biblioteca SET fecha_inicio = ?, fecha_fin = ?, nota = ? WHERE id_cierre = ?");
@@ -163,6 +159,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                     mysqli_stmt_bind_param($consulta, "i", $idCierre);
                     mysqli_stmt_execute($consulta);
                     mysqli_stmt_close($consulta);
+                }
                 }
                 mysqli_commit($conexion);
                 $_SESSION["mensaje_horario"] = "Los cambios se guardaron correctamente.";
@@ -368,13 +365,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                         </div>
                     <?php endif; ?>
 
-                    <form action="" method="POST">
-                        <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>" />
-                        <div class="form-layout">
+                    <div class="form-layout">
                             <!-- Columna izquierda -->
                             <div class="form-column">
-                                <section class="form-card">
-                                    <div class="card-header-row has-subtitle">
+                                <details class="form-card horario-desplegable" name="apartados-horario" <?= $error !== "" && ($_POST["apartado"] ?? "") === "informacion" ? "open" : "" ?>>
+                                    <summary class="horario-encabezado">
                                         <div class="card-icon">
                                             <svg class="icon"><use href="#i-school" /></svg>
                                         </div>
@@ -382,7 +377,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                                             <h2 class="card-title">Información de la biblioteca</h2>
                                             <p class="card-subtitle">Estos textos se muestran en la página pública Nosotros.</p>
                                         </div>
-                                    </div>
+                                        <svg class="icon horario-flecha" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                                    </summary>
+                                    <form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="informacion">
 
                                     <div class="field-block">
                                         <label for="descripcion_biblioteca" class="field-label">Descripción de la biblioteca</label>
@@ -405,15 +402,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                                         <label for="vision" class="field-label">Visión</label>
                                         <textarea id="vision" name="vision" class="form-control" rows="3" maxlength="3000" required><?= escapar_horario($informacionBiblioteca["vision"]) ?></textarea>
                                     </div>
-                                </section>
+                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form>
+                                </details>
 
-                                <section class="form-card">
-                                    <div class="card-header-row">
+                                <details class="form-card horario-desplegable" name="apartados-horario" <?= $error !== "" && ($_POST["apartado"] ?? "") === "horario" ? "open" : "" ?>>
+                                    <summary class="horario-encabezado">
                                         <div class="card-icon">
                                             <svg class="icon"><use href="#i-clock" /></svg>
                                         </div>
-                                        <h2 class="card-title">Horario de atención</h2>
-                                    </div>
+                                        <div><h2 class="card-title">Horario de atención</h2><p class="card-subtitle">Modifica los días y horarios de servicio de la biblioteca.</p></div>
+                                        <svg class="icon horario-flecha" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                                    </summary>
+                                    <form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="horario">
 
                                     <p class="group-label">Lunes a viernes</p>
                                     <div class="row g-3 mb-3">
@@ -461,10 +461,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                                             >La página Nosotros muestra este horario. Si abres en fin de semana, se usará el mismo horario indicado arriba.</span
                                         >
                                     </p>
-                                </section>
+                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form>
+                                </details>
 
-                                <section class="form-card">
-                                    <div class="card-header-row has-subtitle">
+                                <details class="form-card horario-desplegable" name="apartados-horario" <?= $error !== "" && ($_POST["apartado"] ?? "") === "cierre" ? "open" : "" ?>>
+                                    <summary class="horario-encabezado">
                                         <div class="card-icon">
                                             <svg class="icon"><use href="#i-calendar" /></svg>
                                         </div>
@@ -472,7 +473,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                                             <h2 class="card-title">Cierre temporal</h2>
                                             <p class="card-subtitle">Opcional. Por ejemplo, un periodo vacacional.</p>
                                         </div>
-                                    </div>
+                                        <svg class="icon horario-flecha" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                                    </summary>
+                                    <form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="cierre">
 
                                     <div class="row g-3 mb-3">
                                         <div class="col-6">
@@ -520,12 +523,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                                             el horario normal diga otra cosa. La nota aparece en la página Nosotros.</span
                                         >
                                     </p>
-                                </section>
+                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form>
+                                </details>
                             </div>
 
                             <!-- Columna derecha -->
                             <div class="form-column">
-                                <section class="form-card">
+                                <section class="form-card"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="contacto">
                                     <div class="card-header-row has-subtitle">
                                         <div class="card-icon">
                                             <svg class="icon"><use href="#i-map-pin" /></svg>
@@ -572,7 +576,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                                             />
                                         </div>
                                     </div>
-                                </section>
+                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form></section>
 
                                 <!-- Ultima actualizacion -->
                                 <div class="update-box">
@@ -585,14 +589,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                             </div>
                         </div>
 
-                        <!-- Botones -->
-                        <div class="actions-row">
-                            <a href="panel_control.php" class="btn btn-secondary-brand">Cancelar</a>
-                            <button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>
-                                <svg class="icon"><use href="#i-circle-check" /></svg> Guardar cambios
-                            </button>
-                        </div>
-                    </form>
+                        
                 </div>
             </main>
         </div>

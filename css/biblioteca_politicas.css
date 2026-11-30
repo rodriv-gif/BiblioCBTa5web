@@ -1,5 +1,4 @@
-/* Colores de la guia de estilos */
-            :root {
+  :root {
                 --green-main: #0f5132;
                 --green-medium: #2e7d58;
                 --green-dark: #0a3d26;
@@ -767,3 +766,22 @@
                 font-size: 13px;
             }
         
+.actions-row {flex-wrap:wrap;}
+.editor-registro summary {display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; list-style:none; font-weight:500; color:var(--green-main);}
+.editor-registro summary::-webkit-details-marker {display:none;}
+.editar-label {font-size:13px; white-space:nowrap;}
+.editor-registro[open] summary {border-bottom:1px solid var(--border-card); padding-bottom:10px;}
+.editor-registro .field-label {display:block;}
+[hidden] {display:none!important;}
+
+@media (max-width: 991.98px) {
+    .admin-layout { flex-direction: column; background: none; }
+    .sidebar { width: 100%; height: auto; position: static; }
+    .admin-main { padding: 28px 20px; }
+    .form-layout, .form-layout.equal { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+    .admin-main { padding: 20px 12px; }
+    .form-card { padding: 16px; }
+    .actions-row { flex-wrap: wrap; }
+}
