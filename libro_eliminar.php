@@ -15,6 +15,23 @@ $idLibro = $_GET['id'] ?? null;
 if ($idLibro && is_numeric($idLibro)) {
     $idLibroInt = (int)$idLibro;
 
+    // Impide eliminar el libro si alguno de sus ejemplares tiene un préstamo o reserva activa en curso
+    $sqlEnCurso = "SELECT COUNT(*) AS activos FROM tblejemplares e
+                   WHERE e.id_libro = ? AND e.estado = 'Activo'
+                     AND (e.id_ejemplar IN (SELECT id_ejemplar FROM tblprestamos WHERE id_estado_prestamo IN (1, 3))
+                          OR e.id_ejemplar IN (SELECT id_ejemplar FROM tblreservas WHERE id_estado_reserva = 1))";
+    $stmtEnCurso = mysqli_prepare($conexion, $sqlEnCurso);
+    mysqli_stmt_bind_param($stmtEnCurso, "i", $idLibroInt);
+    mysqli_stmt_execute($stmtEnCurso);
+    $resEnCurso  = mysqli_stmt_get_result($stmtEnCurso);
+    $filaEnCurso = mysqli_fetch_assoc($resEnCurso);
+    mysqli_stmt_close($stmtEnCurso);
+
+    if ((int)($filaEnCurso['activos'] ?? 0) > 0) {
+        header('Location: inventario_libros.php?en_uso=1');
+        exit;
+    }
+
     // Busca el nombre de la portada antes de eliminar el registro para borrar el archivo físico
     $sqlBusq = "SELECT portada FROM tblpublicacion_catalogo WHERE id_libro = ?";
     $stmt    = mysqli_prepare($conexion, $sqlBusq);
@@ -25,14 +42,14 @@ if ($idLibro && is_numeric($idLibro)) {
     mysqli_stmt_close($stmt);
 
     if ($dato && !empty($dato['portada'])) {
-         $nombreLimpio = str_replace('libro_', 'libro', $dato['portada']);
-         $rutaArchivo  = $dirPortadas . $nombreLimpio;
+        $nombreLimpio = str_replace('libro_', 'libro', $dato['portada']);
+        $rutaArchivo  = $dirPortadas . $nombreLimpio;
         if (file_exists($rutaArchivo)) {
             unlink($rutaArchivo);
         }
     }
 
-    // Revisa si algún ejemplar tiene préstamos o reservas históricas ligadas por llave foránea
+    // Revisa si algún ejemplar tiene préstamos o reservas históricas cerradas ligadas por llave foránea
     $sqlUso  = "SELECT COUNT(*) AS total FROM tblejemplares e
                 WHERE e.id_libro = ?
                   AND (e.id_ejemplar IN (SELECT id_ejemplar FROM tblprestamos)
@@ -40,12 +57,11 @@ if ($idLibro && is_numeric($idLibro)) {
     $stmtUso = mysqli_prepare($conexion, $sqlUso);
     mysqli_stmt_bind_param($stmtUso, "i", $idLibroInt);
     mysqli_stmt_execute($stmtUso);
-    $resUso      = mysqli_stmt_get_result($stmtUso);
-    $filaUso     = mysqli_fetch_assoc($resUso);
-    $tieneUsos   = ((int)($filaUso['total'] ?? 0) > 0);
+    $resUso    = mysqli_stmt_get_result($stmtUso);
+    $filaUso   = mysqli_fetch_assoc($resUso);
+    $tieneUsos = ((int)($filaUso['total'] ?? 0) > 0);
     mysqli_stmt_close($stmtUso);
 
-    // Elimina por completo si es un libro sin préstamos previos o lo da de baja lógica si tiene historial
     $stmtPub = mysqli_prepare($conexion, "DELETE FROM tblpublicacion_catalogo WHERE id_libro = ?");
     mysqli_stmt_bind_param($stmtPub, "i", $idLibroInt);
     mysqli_stmt_execute($stmtPub);

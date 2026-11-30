@@ -19,8 +19,63 @@ if (!$idLibro || !is_numeric($idLibro)) {
 }
 $idLibroInt = (int)$idLibro;
 
-// Procesa la actualización (UPDATE) cuando el formulario se envía por POST
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Permite dar de baja una copia física individual siempre que no esté prestada ni reservada
+if (isset($_GET['baja_ejemplar']) && is_numeric($_GET['baja_ejemplar'])) {
+    $idEjBaja = (int)$_GET['baja_ejemplar'];
+
+    $sqlOcupado = "SELECT COUNT(*) AS ocupado FROM tblejemplares e
+                   WHERE e.id_ejemplar = ? AND e.id_libro = ? AND e.estado = 'Activo'
+                     AND (e.id_ejemplar IN (SELECT id_ejemplar FROM tblprestamos WHERE id_estado_prestamo IN (1, 3))
+                          OR e.id_ejemplar IN (SELECT id_ejemplar FROM tblreservas WHERE id_estado_reserva = 1))";
+    $stmtOcup = mysqli_prepare($conexion, $sqlOcupado);
+    mysqli_stmt_bind_param($stmtOcup, "ii", $idEjBaja, $idLibroInt);
+    mysqli_stmt_execute($stmtOcup);
+    $resOcup  = mysqli_stmt_get_result($stmtOcup);
+    $filaOcup = mysqli_fetch_assoc($resOcup);
+    mysqli_stmt_close($stmtOcup);
+
+    if ((int)($filaOcup['ocupado'] ?? 0) === 0) {
+        $stmtBajaEj = mysqli_prepare($conexion, "UPDATE tblejemplares SET estado = 'Inactivo' WHERE id_ejemplar = ? AND id_libro = ?");
+        mysqli_stmt_bind_param($stmtBajaEj, "ii", $idEjBaja, $idLibroInt);
+        mysqli_stmt_execute($stmtBajaEj);
+        mysqli_stmt_close($stmtBajaEj);
+        header('Location: libro_editar.php?id=' . $idLibroInt . '&ejemplar_baja=1#seccion-ejemplares');
+        exit;
+    } else {
+        header('Location: libro_editar.php?id=' . $idLibroInt . '&ejemplar_ocupado=1#seccion-ejemplares');
+        exit;
+    }
+}
+
+// Agrega nuevos ejemplares físicos en tblejemplares para este libro ya guardado
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion_ejemplares'] ?? '') === 'agregar_ejemplares') {
+    $cantidadAgregar = (int)($_POST['cantidad_agregar'] ?? 0);
+    if ($cantidadAgregar <= 0 || $cantidadAgregar > 50) {
+        $error = 'Ingresa una cantidad válida de ejemplares a agregar (entre 1 y 50).';
+    } else {
+        $stmtMax = mysqli_prepare($conexion, "SELECT COALESCE(MAX(inventario), 0) AS ultimo FROM tblejemplares WHERE id_libro = ?");
+        mysqli_stmt_bind_param($stmtMax, "i", $idLibroInt);
+        mysqli_stmt_execute($stmtMax);
+        $resMax    = mysqli_stmt_get_result($stmtMax);
+        $filaMax   = mysqli_fetch_assoc($resMax);
+        $ultimoInv = (int)($filaMax['ultimo'] ?? 0);
+        mysqli_stmt_close($stmtMax);
+
+        $stmtInsEj = mysqli_prepare($conexion, "INSERT INTO tblejemplares (id_libro, inventario, fecha_adquisicion, estado) VALUES (?, ?, CURDATE(), 'Activo')");
+        for ($k = 1; $k <= $cantidadAgregar; $k++) {
+            $nuevoInv = $ultimoInv + $k;
+            mysqli_stmt_bind_param($stmtInsEj, "ii", $idLibroInt, $nuevoInv);
+            mysqli_stmt_execute($stmtInsEj);
+        }
+        mysqli_stmt_close($stmtInsEj);
+
+        header('Location: libro_editar.php?id=' . $idLibroInt . '&ejemplares_ok=1#seccion-ejemplares');
+        exit;
+    }
+}
+
+// Procesa la actualización (UPDATE) de la ficha del libro cuando se envía el formulario principal
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion_ejemplares'] ?? '') === '') {
     $titulo           = trim($_POST['titulo_libro'] ?? '');
     $isbn             = trim($_POST['isbn'] ?? '');
     $paginas          = trim($_POST['paginas'] ?? '');
@@ -221,6 +276,18 @@ if ($resAutores) {
     }
 }
 
+// Consulta los ejemplares físicos de este libro y verifica si alguno está prestado o reservado
+$sqlEjemplares = "SELECT e.id_ejemplar, e.inventario, e.fecha_adquisicion,
+                  (SELECT COUNT(*) FROM tblprestamos p WHERE p.id_ejemplar = e.id_ejemplar AND p.id_estado_prestamo IN (1, 3)) AS esta_prestado,
+                  (SELECT COUNT(*) FROM tblreservas r WHERE r.id_ejemplar = e.id_ejemplar AND r.id_estado_reserva = 1) AS esta_reservado
+                  FROM tblejemplares e
+                  WHERE e.id_libro = ? AND e.estado = 'Activo'
+                  ORDER BY e.inventario ASC, e.id_ejemplar ASC";
+$stmtListaEj = mysqli_prepare($conexion, $sqlEjemplares);
+mysqli_stmt_bind_param($stmtListaEj, "i", $idLibroInt);
+mysqli_stmt_execute($stmtListaEj);
+$resEjemplares = mysqli_stmt_get_result($stmtListaEj);
+
 $nombrePortada = str_replace('libro_', 'libro', $libro['portada'] ?? '');
 $rutaPortada   = ($nombrePortada !== '') ? $dirPortadas . $nombrePortada : '';
 $tienePortada  = ($rutaPortada !== '' && file_exists($rutaPortada));
@@ -252,7 +319,7 @@ $tienePortada  = ($rutaPortada !== '' && file_exists($rutaPortada));
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
                         <div>
                             <h1 class="page-title">Editar libro (ID: <?= $libro['id_libro'] ?>)</h1>
-                            <p class="page-subtitle mb-0">Actualiza los datos, autores o publicación, o cambia rápido de título filtrando por categoría.</p>
+                            <p class="page-subtitle mb-0">Actualiza la ficha del libro o administra abajo sus ejemplares físicos disponibles para préstamo.</p>
                         </div>
                         <a href="inventario_libros.php" class="btn btn-outline-brand">
                             <svg class="icon"><use href="#i-arrow-left" /></svg> Volver al inventario
@@ -484,14 +551,99 @@ $tienePortada  = ($rutaPortada !== '' && file_exists($rutaPortada));
                             </div>
                         </section>
                     </form>
+
+                    <section id="seccion-ejemplares" class="panel p-4 p-lg-5 mt-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                            <div>
+                                <h2 class="h5 fw-semibold section-green-title mb-1">4. Ejemplares físicos de este libro</h2>
+                                <p class="small text-secondary mb-0">El libro se guarda una sola vez arriba; aquí agregas o das de baja las copias físicas que sí se prestan.</p>
+                            </div>
+
+                            <form method="POST" action="libro_editar.php?id=<?= $libro['id_libro'] ?>#seccion-ejemplares" class="d-flex gap-2 align-items-center">
+                                <input type="hidden" name="id_libro" value="<?= $libro['id_libro'] ?>" />
+                                <input type="hidden" name="accion_ejemplares" value="agregar_ejemplares" />
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white small">Copias</span>
+                                    <input type="number" name="cantidad_agregar" min="1" max="50" value="1" class="form-control" aria-label="Cantidad de ejemplares a agregar" />
+                                </div>
+                                <button type="submit" class="btn btn-brand text-nowrap">
+                                    <svg class="icon"><use href="#i-plus" /></svg> Agregar ejemplares
+                                </button>
+                            </form>
+                        </div>
+
+                        <?php if (isset($_GET['ejemplares_ok'])): ?>
+                            <div class="alert alert-success py-2 mb-3">Se agregaron los nuevos ejemplares físicos correctamente.</div>
+                        <?php elseif (isset($_GET['ejemplar_baja'])): ?>
+                            <div class="alert alert-secondary py-2 mb-3">El ejemplar físico fue dado de baja correctamente.</div>
+                        <?php elseif (isset($_GET['ejemplar_ocupado'])): ?>
+                            <div class="alert alert-danger py-2 mb-3">No se puede dar de baja ese ejemplar porque está prestado o reservado actualmente.</div>
+                        <?php endif; ?>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover table-lib align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>ID Ejemplar</th>
+                                        <th>Núm. Inventario</th>
+                                        <th>Fecha de alta</th>
+                                        <th>Estado actual</th>
+                                        <th class="text-end">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if ($resEjemplares && mysqli_num_rows($resEjemplares) > 0): ?>
+                                        <?php while ($ej = mysqli_fetch_assoc($resEjemplares)): ?>
+                                            <?php
+                                            $ocupadoEj = ((int)$ej['esta_prestado'] > 0 || (int)$ej['esta_reservado'] > 0);
+                                            ?>
+                                            <tr>
+                                                <td class="fw-semibold">#<?= (int)$ej['id_ejemplar'] ?></td>
+                                                <td>Copia #<?= (int)$ej['inventario'] ?></td>
+                                                <td><?= date('d/m/Y', strtotime($ej['fecha_adquisicion'])) ?></td>
+                                                <td>
+                                                    <?php if ((int)$ej['esta_prestado'] > 0): ?>
+                                                        <span class="tag tag-off">Prestado</span>
+                                                    <?php elseif ((int)$ej['esta_reservado'] > 0): ?>
+                                                        <span class="tag tag-off">Reservado</span>
+                                                    <?php else: ?>
+                                                        <span class="tag tag-ok">Disponible</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="text-end text-nowrap">
+                                                    <?php if (!$ocupadoEj): ?>
+                                                        <a
+                                                            href="libro_editar.php?id=<?= $libro['id_libro'] ?>&baja_ejemplar=<?= (int)$ej['id_ejemplar'] ?>"
+                                                            class="btn btn-danger-soft btn-sm"
+                                                            onclick="return confirm('¿Deseas dar de baja la Copia #<?= (int)$ej['inventario'] ?> de este libro?');"
+                                                        >
+                                                            <svg class="icon"><use href="#i-trash" /></svg> Dar de baja
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <span class="small text-secondary">En uso</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            </tr>
+                                        <?php endwhile; ?>
+                                    <?php else: ?>
+                                        <tr>
+                                            <td colspan="5" class="text-center py-4 text-muted">Este libro aún no tiene ejemplares físicos activos registrados.</td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
                 </div>
             </main>
         </div>
 
-        <?php mysqli_stmt_close($stmtRap); ?>
+        <?php
+        mysqli_stmt_close($stmtRap);
+        mysqli_stmt_close($stmtListaEj);
+        ?>
         <script src="./js/ver_password.js"></script>
-        <script src="./js/validar_libro.js"></script>
-        <script src="./js/bootstrap.bundle.min.js"></script>
         <script src="./js/validar_libro.js?v=2"></script>
+        <script src="./js/bootstrap.bundle.min.js"></script>
     </body>
 </html>
