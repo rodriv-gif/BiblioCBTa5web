@@ -88,26 +88,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
     if (!is_string($token) || !hash_equals($_SESSION["csrf_inicio"], $token) || $id_bibliotecario <= 0) {
         $error = "El formulario o la sesión no son válidos.";
     } else {
-        foreach (["servicio" => 3, "paso" => 4] as $tipo => $cantidad) {
-            foreach (["_titulo", "_contenido"] as $sufijo) {
-                $lista = $_POST[$tipo . $sufijo] ?? null;
-                if (!is_array($lista) || count($lista) !== $cantidad) {
-                    $error = "El formulario está incompleto.";
-                    break 2;
-                }
-                   }
-        }
-        if ($error === "") {
-            foreach ($campos as $clave => $campo) {
-                $valor = $_POST[$campo[0]][$campo[1]] ?? null;
-                if (!is_string($valor)) {
-                    $error = "Los datos del formulario no son válidos.";
+        $apartado = $_POST["apartado"] ?? "";
+        $registros = [];
+        if (!is_string($apartado) || !preg_match('/^(servicio_[1-3]|paso_[1-4])$/D', $apartado)) {
+            $error = "Apartado no válido.";
+        } else {
+            foreach (["titulo", "descripcion"] as $campo) {
+                $valor = $_POST[$campo] ?? null;
+                if (!is_string($valor) || trim($valor) === "" || mb_strlen(trim($valor), "UTF-8") > $limite) {
+                    $error = "Completa los campos sin superar la longitud permitida.";
                     break;
                 }
-                $datos[$clave] = trim($valor);
-                if ($datos[$clave] === "" || preg_match_all('/./us', $datos[$clave]) === false || preg_match_all('/./us', $datos[$clave]) > $limite) {
-                    $error = "Completa los títulos y descripciones sin superar la longitud permitida.";
-                }
+                $registros[$apartado . "_" . $campo] = trim($valor);
+                $datos[$apartado . "_" . $campo] = trim($valor);
             }
         }
         if ($error === "") {
@@ -123,7 +116,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                 }
                 $fecha_servidor = mysqli_fetch_assoc($resultado)["fecha"];
                 mysqli_free_result($resultado);
-                $registros = $datos;
+                
                 $registros["inicio_fecha_actualizada"] = $fecha_servidor;
                 $registros["inicio_id_bibliotecario"] = (string) $id_bibliotecario;
 
@@ -169,9 +162,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-        <link rel="stylesheet" href="./css/bootstrap.min.css" />
-        <link rel="stylesheet" href="./css/bibliotecario.css" />
-        <link rel="stylesheet" href="./css/biblioteca_inicio.css" />
+        <?php $bootstrapCss = __DIR__ . "/css/bootstrap.min.css";
+        if (!is_readable($bootstrapCss)) $bootstrapCss = __DIR__ . "/css/bootstrap_biblioteca_respaldo.min.css"; ?>
+        <style id="bootstrap-biblioteca"><?php readfile($bootstrapCss); ?></style>
+        <?php if (is_readable(__DIR__ . "/css/bibliotecario.css")): ?>
+        <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= filemtime(__DIR__ . '/css/bibliotecario.css') ?>" />
+        <?php endif; ?>
+        <style id="diseno-biblioteca"><?php readfile(__DIR__ . "/css/biblioteca_inicio.css"); ?></style>
 
        
     </head>
@@ -345,9 +342,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                         <div class="alert alert-success" role="status"><?= htmlspecialchars($mensaje, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></div>
                     <?php endif; ?>
 
-                    <form action="" method="POST">
-                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>">
-                        <div class="form-layout equal">
+                    <div class="form-layout equal">
                             <!-- Columna izquierda -->
                             <div class="form-column">
                                 <section class="form-card">
@@ -362,13 +357,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                     </div>
 
                                     <div data-list data-label="Servicio">
-                                        <div class="repeat-row">
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="servicio_1">
                                             <div class="row-head">
                                                 <span class="row-label">Servicio 1</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="servicio_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del servicio]"
                                                 value="<?= htmlspecialchars((string) $datos["servicio_1_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -376,20 +371,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="servicio_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del servicio]"
                                                 value="<?= htmlspecialchars((string) $datos["servicio_1_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
-                                        <div class="repeat-row">
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="servicio_2">
                                             <div class="row-head">
                                                 <span class="row-label">Servicio 2</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="servicio_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del servicio]"
                                                 value="<?= htmlspecialchars((string) $datos["servicio_2_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -397,20 +392,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="servicio_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del servicio]"
                                                 value="<?= htmlspecialchars((string) $datos["servicio_2_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
-                                        <div class="repeat-row">
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="servicio_3">
                                             <div class="row-head">
                                                 <span class="row-label">Servicio 3</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="servicio_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del servicio]"
                                                 value="<?= htmlspecialchars((string) $datos["servicio_3_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -418,13 +413,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="servicio_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del servicio]"
                                                 value="<?= htmlspecialchars((string) $datos["servicio_3_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
                                     </div>
                                 </section>
                             </div>
@@ -445,13 +440,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                     </div>
 
                                     <div data-list data-label="Paso">
-                                        <div class="repeat-row">
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="paso_1">
                                             <div class="row-head">
                                                 <span class="row-label">Paso 1</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="paso_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_1_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -459,20 +454,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="paso_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_1_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
-                                        <div class="repeat-row">
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="paso_2">
                                             <div class="row-head">
                                                 <span class="row-label">Paso 2</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="paso_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_2_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -480,20 +475,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="paso_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_2_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
-                                        <div class="repeat-row">
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="paso_3">
                                             <div class="row-head">
                                                 <span class="row-label">Paso 3</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="paso_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_3_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -501,20 +496,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="paso_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_3_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
-                                        <div class="repeat-row">
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
+                                        <div class="repeat-row"><form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_inicio"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="paso_4">
                                             <div class="row-head">
                                                 <span class="row-label">Paso 4</span>
                                             </div>
                                             <input
                                                 type="text"
-                                                name="paso_titulo[]"
+                                                name="titulo"
                                                 class="form-control mb-2"
                                                 placeholder="[Título del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_4_titulo"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
@@ -522,13 +517,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                                             />
                                             <input
                                                 type="text"
-                                                name="paso_contenido[]"
+                                                name="descripcion"
                                                 class="form-control"
                                                 placeholder="[Descripción del paso]"
                                                 value="<?= htmlspecialchars((string) $datos["paso_4_descripcion"], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>"
                                                 required
                                             />
-                                        </div>
+                                        <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>Guardar cambios</button></div></form></div>
                                     </div>
                                 </section>
 
@@ -541,14 +536,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
                             </div>
                         </div>
 
-                        <!-- Botones -->
-                        <div class="actions-row">
-                            <a href="panel_control.php" class="btn btn-secondary-brand">Cancelar</a>
-                            <button type="submit" class="btn btn-primary-brand" <?= !$carga_correcta ? "disabled" : "" ?>>
-                                <svg class="icon"><use href="#i-circle-check" /></svg> Guardar cambios
-                            </button>
-                        </div>
-                    </form>
+                        
                 </div>
             </main>
         </div>
@@ -556,7 +544,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
         <?php include __DIR__ . "/includes/iconos.php"; ?>
         <?php include __DIR__ . "/includes/iconos_catalogo.php"; ?>
 
-        <script src="./js/bootstrap.bundle.min.js"></script>
+        <?php $bootstrapJs = __DIR__ . "/js/bootstrap.bundle.min.js";
+        if (!is_readable($bootstrapJs)) $bootstrapJs = __DIR__ . "/js/bootstrap_biblioteca_respaldo.min.js"; ?>
+        <script><?php readfile($bootstrapJs); ?></script>
         <script src="./js/ver_password.js"></script>
     </body>
 </html>
