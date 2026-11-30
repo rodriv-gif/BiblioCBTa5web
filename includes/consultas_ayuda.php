@@ -45,3 +45,16 @@ function borrar_tema_ayuda($conexion, $id_ayuda)
 {
     return ejecutar($conexion, "DELETE FROM tblayuda WHERE id_ayuda = ?", [$id_ayuda]) === 1;
 }
+
+// Edita un tema. Si $orden viene vacío, conserva la posición que ya tenía.
+// Regresa true si no hubo error (aunque no haya cambiado nada).
+function editar_tema_ayuda($conexion, $id_ayuda, $pregunta, $respuesta, $orden)
+{
+    $guardado = ejecutar(
+        $conexion,
+        "UPDATE tblayuda SET pregunta = ?, respuesta = ?, orden = COALESCE(?, orden) WHERE id_ayuda = ?",
+        [$pregunta, $respuesta, $orden, $id_ayuda]
+    );
+
+    return $guardado !== false;
+}

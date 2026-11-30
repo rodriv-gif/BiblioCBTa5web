@@ -4,6 +4,17 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Si pasan 15 minutos sin actividad, se borra la sesión
+const TIEMPO_INACTIVIDAD = 900;
+
+if (isset($_SESSION["ultima_actividad"]) && time() - $_SESSION["ultima_actividad"] > TIEMPO_INACTIVIDAD) {
+    session_unset();
+    session_destroy();
+    session_start();
+}
+
+$_SESSION["ultima_actividad"] = time();
+
 function es_lector()
 {
     return ($_SESSION["tipo"] ?? "") === "lector";

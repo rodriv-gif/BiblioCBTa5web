@@ -9,6 +9,17 @@
     // Conexión a la base de datos
     require "config/conexion.php";
 
+    // Datos de la tarjeta "Hoy en la biblioteca"
+    date_default_timezone_set("America/Mexico_City");
+    require "includes/consultas_inicio.php";
+
+    $biblioteca = datos_biblioteca($conexion);
+    $config = configuracion_biblioteca($conexion);
+    $contenido = contenido_inicio($conexion);
+    $horario = horario_hoy($conexion);
+    $cierre = cierre_proximo($conexion);
+    $abierta = biblioteca_abierta($horario, $cierre);
+
     // Trae 12 libros publicados y activos para el mini catálogo
     $resultado = mysqli_query($conexion, "
         SELECT p.id_libro, p.portada, l.titulo_libro, c.nombre AS categoria
@@ -158,26 +169,37 @@
                             <div class="today-card">
                                 <h2>Hoy en la biblioteca</h2>
 
-                                <span class="status-tag status-closed">
-                                    <svg class="icon"><use href="#i-circle-x" /></svg> Cerrada
+                                <span class="status-tag <?= $abierta ? "status-open" : "status-closed" ?>">
+                                    <svg class="icon"><use href="<?= $abierta ? "#i-circle-check" : "#i-circle-x" ?>" /></svg>
+                                    <?= $abierta ? "Abierta" : "Cerrada" ?>
                                 </span>
 
-                                <div class="today-row">
-                                    <svg class="icon"><use href="#i-clock" /></svg>
-                                    <span>Lunes a viernes, 8:00 a 15:00</span>
-                                </div>
+                                <?php if (texto_horario($horario) !== ""): ?>
+                                    <div class="today-row">
+                                        <svg class="icon"><use href="#i-clock" /></svg>
+                                        <span><?= texto_horario($horario) ?></span>
+                                    </div>
+                                <?php endif; ?>
 
-                                <div class="today-row">
-                                    <svg class="icon"><use href="#i-map-pin" /></svg>
-                                    <span>CBTa No. 5, Huejutla de Reyes, Hgo.</span>
-                                </div>
+                                <?php if ($biblioteca && $biblioteca["direccion"]): ?>
+                                    <div class="today-row">
+                                        <svg class="icon"><use href="#i-map-pin" /></svg>
+                                        <span><?= htmlspecialchars($biblioteca["direccion"]) ?></span>
+                                    </div>
+                                <?php endif; ?>
 
-                                <div class="today-row">
-                                    <svg class="icon"><use href="#i-calendar" /></svg>
-                                    <span>Periodos vacacionales: Consulta los avisos</span>
-                                </div>
+                                <?php if ($cierre): ?>
+                                    <div class="today-row">
+                                        <svg class="icon"><use href="#i-calendar" /></svg>
+                                        <span><?= htmlspecialchars(texto_cierre($cierre)) ?></span>
+                                    </div>
+                                <?php endif; ?>
 
-                                <p class="today-note">Hasta 3 libros por préstamo. Retraso: $10 por día.</p>
+                                <?php if (isset($config["max_libros"], $config["multa_por_dia"])): ?>
+                                    <p class="today-note">
+                                        Hasta <?= (int) $config["max_libros"] ?> libros por préstamo. Retraso: $<?= (int) $config["multa_por_dia"] ?> por día.
+                                    </p>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
@@ -234,73 +256,49 @@
             </section>
 
             <!-- Servicios -->
-            <section class="section-block" id="servicios">
-                <div class="container">
-                    <h2 class="section-title">Servicios de la biblioteca</h2>
-                    <p class="section-subtitle">Todo lo que puedes hacer sin hacer fila.</p>
+            <?php if (!empty($contenido["servicios"])): ?>
+                <?php $iconos = ["i-book-open", "i-bookmark", "i-library"]; ?>
+                <section class="section-block" id="servicios">
+                    <div class="container">
+                        <h2 class="section-title">Servicios de la biblioteca</h2>
+                        <p class="section-subtitle">Todo lo que puedes hacer sin hacer fila.</p>
 
-                    <div class="row g-4">
-                        <div class="col-md-4">
-                            <div class="info-card service-card">
-                                <div class="icon-circle">
-                                    <svg class="icon"><use href="#i-book-open" /></svg>
+                        <div class="row g-4">
+                            <?php foreach ($contenido["servicios"] as $i => $servicio): ?>
+                                <div class="col-md-4">
+                                    <div class="info-card service-card">
+                                        <div class="icon-circle">
+                                            <svg class="icon"><use href="#<?= $iconos[$i] ?>" /></svg>
+                                        </div>
+                                        <h3><?= htmlspecialchars($servicio["titulo"]) ?></h3>
+                                        <p><?= htmlspecialchars($servicio["descripcion"]) ?></p>
+                                    </div>
                                 </div>
-                                <h3>Consulta del catálogo</h3>
-                                <p>Busca por título, autor o especialidad y revisa si hay ejemplares disponibles.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="info-card service-card">
-                                <div class="icon-circle">
-                                    <svg class="icon"><use href="#i-bookmark" /></svg>
-                                </div>
-                                <h3>Reserva exprés</h3>
-                                <p>Aparta tu libro desde la app móvil y recibe un folio con tu comprobante.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="info-card service-card">
-                                <div class="icon-circle">
-                                    <svg class="icon"><use href="#i-library" /></svg>
-                                </div>
-                                <h3>Préstamo y devolución</h3>
-                                <p>Recoge tu libro, confirma de recibido desde la app y devuélvelo antes de la fecha límite.</p>
-                            </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
+            <?php endif; ?>
 
             <!-- Como reservar -->
-            <section class="section-block section-gray" id="como-reservar">
-                <div class="container">
-                    <h2 class="section-title">Cómo reservar tu libro</h2>
-                    <p class="section-subtitle">Las reservas se hacen desde la app móvil, con la cuenta que creas en esta página web.</p>
+            <?php if (!empty($contenido["pasos"])): ?>
+                <section class="section-block section-gray" id="como-reservar">
+                    <div class="container">
+                        <h2 class="section-title">Cómo reservar tu libro</h2>
+                        <p class="section-subtitle">Las reservas se hacen desde la app móvil, con la cuenta que creas en esta página web.</p>
 
-                    <div class="row g-4">
-                        <div class="col-sm-6 col-lg-3 step-item">
-                            <div class="step-number">1</div>
-                            <h3>Crea tu cuenta</h3>
-                            <p>Regístrate en esta página web con tu matrícula o clave. Sin cuenta no puedes reservar desde la app móvil.</p>
-                        </div>
-                        <div class="col-sm-6 col-lg-3 step-item">
-                            <div class="step-number">2</div>
-                            <h3>Busca y reserva</h3>
-                            <p>Entra a la app móvil con tu cuenta, elige tu libro y confirma la reserva. Recibirás un folio.</p>
-                        </div>
-                        <div class="col-sm-6 col-lg-3 step-item">
-                            <div class="step-number">3</div>
-                            <h3>Recógelo</h3>
-                            <p>Presenta tu folio en la biblioteca para recoger tu libro.</p>
-                        </div>
-                        <div class="col-sm-6 col-lg-3 step-item">
-                            <div class="step-number">4</div>
-                            <h3>Confirma de recibido</h3>
-                            <p>Cuando la biblioteca habilite la entrega, confírmala desde la app.</p>
+                        <div class="row g-4">
+                            <?php foreach ($contenido["pasos"] as $i => $paso): ?>
+                                <div class="col-sm-6 col-lg-3 step-item">
+                                    <div class="step-number"><?= $i + 1 ?></div>
+                                    <h3><?= htmlspecialchars($paso["titulo"]) ?></h3>
+                                    <p><?= htmlspecialchars($paso["descripcion"]) ?></p>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
+            <?php endif; ?>
 
             <!-- Catalogo (vista previa) -->
             <section class="section-block" id="catalogo">

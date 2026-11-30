@@ -10,10 +10,13 @@ if (isset($_SESSION["id_bibliotecario"])) {
 exigir_lector();
 require "config/conexion.php"; // aquí viene la conexión $conexion
 require "includes/consultas_ayuda.php";
+require "includes/consultas_inicio.php";
 $pagina_activa = "ayuda.php";
 
-// Datos de contacto. Si la biblioteca tiene correo, escríbelo aquí y saldrá en la tarjeta.
-$correo_biblioteca = "";
+// Datos de contacto de la tarjeta (horario de hoy, dirección y correo)
+date_default_timezone_set("America/Mexico_City");
+$biblioteca = datos_biblioteca($conexion);
+$horario = horario_hoy($conexion);
 
 // Temas que dio de alta el bibliotecario
 $temas = temas_de_ayuda($conexion);
@@ -84,15 +87,19 @@ $temas = temas_de_ayuda($conexion);
                             </div>
                             <h2 class="h5">¿Necesitas más ayuda?</h2>
                             <p class="text-secondary small">Pregunta directamente en la biblioteca o escríbenos.</p>
-                            <p class="d-flex align-items-center gap-2 small mb-2">
-                                <svg class="icon"><use href="#i-clock" /></svg> Lunes a viernes, 8:00 a 15:00
-                            </p>
-                            <p class="d-flex align-items-center gap-2 small mb-2">
-                                <svg class="icon"><use href="#i-map-pin" /></svg> CBTa No. 5, Huejutla, Hgo.
-                            </p>
-                            <?php if ($correo_biblioteca !== ""): ?>
+                            <?php if (texto_horario($horario) !== ""): ?>
+                                <p class="d-flex align-items-center gap-2 small mb-2">
+                                    <svg class="icon"><use href="#i-clock" /></svg> <?= texto_horario($horario) ?>
+                                </p>
+                            <?php endif; ?>
+                            <?php if ($biblioteca && $biblioteca["direccion"]): ?>
+                                <p class="d-flex align-items-center gap-2 small mb-2">
+                                    <svg class="icon"><use href="#i-map-pin" /></svg> <?= e($biblioteca["direccion"]) ?>
+                                </p>
+                            <?php endif; ?>
+                            <?php if ($biblioteca && $biblioteca["correo"]): ?>
                                 <p class="d-flex align-items-center gap-2 small mb-0">
-                                    <svg class="icon"><use href="#i-mail" /></svg> <?= e($correo_biblioteca) ?>
+                                    <svg class="icon"><use href="#i-mail" /></svg> <?= e($biblioteca["correo"]) ?>
                                 </p>
                             <?php endif; ?>
                         </div>

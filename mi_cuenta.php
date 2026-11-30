@@ -3,6 +3,7 @@ require "includes/sesion.php";
 exigir_lector();
 require "config/conexion.php"; // aquí viene la conexión $conexion
 require "includes/consultas_lector.php";
+require "includes/consultas_inicio.php";
 $pagina_activa = "mi_cuenta.php";
 
 // Datos de las tarjetas de resumen
@@ -12,6 +13,14 @@ $reservas = reservas_del_lector($conexion);
 $total_multas = $resumen_adeudos["total"];
 $avisos_nuevos = contar_avisos_nuevos($conexion);
 $carrera = carrera_del_lector($conexion);
+
+// Datos de la tarjeta "Hoy en la biblioteca"
+date_default_timezone_set("America/Mexico_City");
+$biblioteca = datos_biblioteca($conexion);
+$config = configuracion_biblioteca($conexion);
+$horario = horario_hoy($conexion);
+$cierre = cierre_proximo($conexion);
+$abierta = biblioteca_abierta($horario, $cierre);
 
 // Préstamos vencidos (los que ya pasaron su fecha de devolución)
 $vencidos = 0;
@@ -165,16 +174,30 @@ $campos = [
                     <div class="col-lg-6">
                         <div class="panel p-4 h-100">
                             <h2 class="h5 mb-3">Hoy en la biblioteca</h2>
-                            <span class="tag tag-ok">
-                                <svg class="icon"><use href="#i-circle-check" /></svg> Abierta ahora
+                            <span class="tag <?= $abierta ? "tag-ok" : "tag-muted" ?>">
+                                <svg class="icon"><use href="<?= $abierta ? "#i-circle-check" : "#i-circle-x" ?>" /></svg>
+                                <?= $abierta ? "Abierta ahora" : "Cerrada" ?>
                             </span>
-                            <p class="d-flex align-items-center gap-2 mt-3 mb-2 small">
-                                <svg class="icon"><use href="#i-clock" /></svg> Lunes a viernes, 8:00 a 15:00
-                            </p>
-                            <p class="d-flex align-items-center gap-2 mb-3 small">
-                                <svg class="icon"><use href="#i-map-pin" /></svg> CBTa No. 5, Huejutla, Hgo.
-                            </p>
-                            <p class="small text-secondary border-top pt-3 mb-0">Hasta 3 libros por préstamo. Retraso: $10 por día.</p>
+                            <?php if (texto_horario($horario) !== ""): ?>
+                                <p class="d-flex align-items-center gap-2 mt-3 mb-2 small">
+                                    <svg class="icon"><use href="#i-clock" /></svg> <?= texto_horario($horario) ?>
+                                </p>
+                            <?php endif; ?>
+                            <?php if ($biblioteca && $biblioteca["direccion"]): ?>
+                                <p class="d-flex align-items-center gap-2 mb-2 small">
+                                    <svg class="icon"><use href="#i-map-pin" /></svg> <?= htmlspecialchars($biblioteca["direccion"]) ?>
+                                </p>
+                            <?php endif; ?>
+                            <?php if ($cierre): ?>
+                                <p class="d-flex align-items-center gap-2 mb-2 small">
+                                    <svg class="icon"><use href="#i-calendar" /></svg> <?= htmlspecialchars(texto_cierre($cierre)) ?>
+                                </p>
+                            <?php endif; ?>
+                            <?php if (isset($config["max_libros"], $config["multa_por_dia"])): ?>
+                                <p class="small text-secondary border-top pt-3 mt-3 mb-0">
+                                    Hasta <?= (int) $config["max_libros"] ?> libros por préstamo. Retraso: $<?= (int) $config["multa_por_dia"] ?> por día.
+                                </p>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
