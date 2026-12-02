@@ -9,6 +9,32 @@ function datos_biblioteca($conexion)
     return consultar_una($conexion, "SELECT nombre_biblioteca, lema, direccion, telefono, correo FROM tblbiblioteca ORDER BY id_biblioteca LIMIT 1");
 }
 
+// Dirección del logo que el bibliotecario sube en Datos de la biblioteca (tblbiblioteca.logo).
+// Si no hay logo o la ruta no sirve, devuelve el logo blanco que viene con el sitio.
+function logo_biblioteca($conexion)
+{
+    static $logo = null;
+
+    if ($logo !== null) {
+        return $logo;
+    }
+
+    $logo = "./img/logo-cbta5-blanco.png";
+    $ruta = trim((string) consultar_valor($conexion, "SELECT logo FROM tblbiblioteca ORDER BY id_biblioteca LIMIT 1", [], false));
+    $ruta = ltrim(str_replace("\\", "/", $ruta), "/");
+
+    if ($ruta !== "" && strpos($ruta, "..") === false) {
+        $archivo = __DIR__ . "/../" . $ruta;
+
+        // El número al final evita que el navegador muestre el logo anterior
+        if (is_file($archivo)) {
+            $logo = "./" . $ruta . "?v=" . filemtime($archivo);
+        }
+    }
+
+    return $logo;
+}
+
 // Devuelve las claves de tblconfiguracion como arreglo: $config["multa_por_dia"]
 function configuracion_biblioteca($conexion)
 {

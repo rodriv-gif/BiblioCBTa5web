@@ -114,7 +114,7 @@
             <nav class="navbar navbar-expand-lg py-2 w-100">
                 <div class="container">
                     <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="index.php">
-                        <img src="./img/logo-cbta5-blanco.png" alt="Logotipo del CBTa No. 5" class="brand-logo" />
+                        <img src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>" alt="Logotipo del CBTa No. 5" class="brand-logo" />
                         <span>
                             <span class="brand-name d-block">Biblioteca Escolar</span>
                             <span class="brand-sub d-block">CBTa No. 5 · Huejutla, Hgo.</span>

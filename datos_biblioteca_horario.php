@@ -304,7 +304,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
             padding: 18px;
             border-top: 1px solid #e5ece8;
         }
-</style>\n    </head>
+</style>
+    </head>
 
     <body>
         <!-- Iconos (set Lucide, trazo lineal) -->
