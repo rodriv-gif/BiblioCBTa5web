@@ -567,6 +567,18 @@ textarea.form-control {
     display: block;
 }
 
+
+.thumb-cover {
+    width: 44px;
+    max-width: 44px;
+    height: 62px;
+    max-height: 62px;
+    border-radius: 6px;
+    object-fit: cover;
+    background-color: var(--green-main);
+    color: #ffffff;
+    font-size: 10px;
+}
 /* Acordeones de General y Horario */
 .general-desplegable,
 .horario-desplegable {
@@ -576,6 +588,7 @@ textarea.form-control {
 
 .general-encabezado,
 .horario-encabezado {
+
     display: flex;
     align-items: center;
     gap: 12px;
@@ -585,6 +598,20 @@ textarea.form-control {
     list-style: none;
 }
 
+img.thumb-cover {
+    padding: 0;
+    display: block;
+}
+
+.cover-mini {
+    width: 96px;
+    max-width: 96px;
+    height: 140px;
+    max-height: 140px;
+    background-color: var(--green-main);
+    border-radius: 6px;
+    padding: 8px;
+    object-fit: cover;
 .general-encabezado::-webkit-details-marker,
 .horario-encabezado::-webkit-details-marker {
     display: none;
@@ -616,6 +643,24 @@ textarea.form-control {
     transition: transform 0.15s;
 }
 
+img.cover-mini {
+    padding: 0;
+    display: block;
+}
+
+@media (max-width: 991.98px) {
+    .admin-layout {
+        flex-direction: column;
+        background: none;
+    }
+    .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+    }
+    .admin-main {
+        padding: 24px 16px;
+    }
 .general-encabezado:hover,
 .horario-encabezado:hover,
 .general-desplegable[open] > .general-encabezado,
@@ -729,6 +774,10 @@ textarea.form-control {
     background-color: var(--green-soft);
 }
 
+/* Submenú lateral desplegable */
+.sidebar-menu a.parent-active {
+    border-left-color: #ffffff;
+    font-weight: 600;
 .btn-primary-brand:disabled,
 .btn-add:disabled {
     opacity: 0.6;
@@ -758,6 +807,11 @@ textarea.form-control {
     width: 100%;
 }
 
+/* Espaciado amplio y enlaces limpios para formularios de libros */
+.form-libro-spacious .form-control,
+.form-libro-spacious .form-select {
+    min-height: 44px;
+    border-color: var(--border-field);
 .upload-preview {
     height: 130px;
     border: 1.5px dashed var(--border-field);

@@ -330,6 +330,7 @@ $resEjemplares = mysqli_stmt_get_result($stmtListaEj);
 $nombrePortada = str_replace('libro_', 'libro', $libro['portada'] ?? '');
 $rutaPortada   = ($nombrePortada !== '') ? $dirPortadas . $nombrePortada : '';
 $tienePortada  = ($rutaPortada !== '' && file_exists($rutaPortada));
+$verCssBiblio  = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '4';
 ?>
 <!doctype html>
 <html lang="es">
@@ -343,7 +344,7 @@ $tienePortada  = ($rutaPortada !== '' && file_exists($rutaPortada));
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
-        <link rel="stylesheet" href="./css/bibliotecario.css?v=2" />
+        <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= $verCssBiblio ?>" />
     </head>
 
     <body>
@@ -573,7 +574,7 @@ $tienePortada  = ($rutaPortada !== '' && file_exists($rutaPortada));
                                 <div class="col-lg-6">
                                     <div class="d-flex gap-3 align-items-center">
                                         <?php if ($tienePortada): ?>
-                                            <img src="<?= htmlspecialchars($urlPortadas . $nombrePortada) ?>" alt="Portada actual" class="cover-mini" />
+                                            <img src="<?= htmlspecialchars($urlPortadas . $nombrePortada) ?>" alt="Portada actual" width="96" height="140" class="cover-mini" />
                                         <?php else: ?>
                                             <div class="cover-mini d-flex align-items-center justify-content-center text-white text-center small fw-semibold">
                                                 CBTa
