@@ -1,11 +1,20 @@
 <?php
-// Encabezado del lector. La página debe llamar session_start() antes de imprimir HTML
-// y definir $pagina_activa (ej. "mi_cuenta.php").
-$pagina_activa = $pagina_activa ?? "";
+// Encabezado del lector con enlaces directos a Mi cuenta, Catálogo, Préstamos, Reservas, Adeudos y Ayuda
+$pagina_activa  = $pagina_activa ?? "";
+$archivo_actual = basename($_SERVER["PHP_SELF"] ?? "");
+$item_activo    = $archivo_actual !== "" ? $archivo_actual : $pagina_activa;
+
+if ($item_activo === "detalle_libro.php") {
+    $item_activo = "catalogo.php";
+}
+
 $menu = [
-    "mi_cuenta.php" => "Mi cuenta",
-    "catalogo.php" => "Catálogo",
-    "ayuda.php" => "Ayuda",
+    "mi_cuenta.php"     => "Mi cuenta",
+    "catalogo.php"      => "Catálogo",
+    "mis_prestamos.php" => "Préstamos",
+    "mis_reservas.php"  => "Reservas",
+    "mis_adeudos.php"   => "Adeudos",
+    "ayuda.php"         => "Ayuda",
 ];
 $nombre_lector = htmlspecialchars($_SESSION["nombre"] ?? "Lector");
 
@@ -13,8 +22,8 @@ $nombre_lector = htmlspecialchars($_SESSION["nombre"] ?? "Lector");
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/consultas_lector.php";
 $es_lector_ahora = ($_SESSION["tipo"] ?? "") === "lector";
-$avisos_nuevos = $es_lector_ahora ? contar_avisos_nuevos($conexion) : 0;
-$tipo_lector = $es_lector_ahora ? tipo_de_lector() : "Invitado";
+$avisos_nuevos   = $es_lector_ahora ? contar_avisos_nuevos($conexion) : 0;
+$tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
 ?>
 <header class="site-header d-flex align-items-center">
     <nav class="navbar navbar-expand-lg w-100 py-0">
@@ -32,10 +41,10 @@ $tipo_lector = $es_lector_ahora ? tipo_de_lector() : "Invitado";
             </button>
 
             <div class="collapse navbar-collapse" id="mainMenu">
-                <ul class="navbar-nav mx-lg-auto mb-3 mb-lg-0 gap-lg-2">
+                <ul class="navbar-nav mx-lg-auto mb-3 mb-lg-0 gap-lg-1">
                     <?php foreach ($menu as $archivo => $texto): ?>
                         <li class="nav-item">
-                            <a class="nav-link <?= $archivo === $pagina_activa ? "active" : "" ?>" href="<?= $archivo ?>"><?= $texto ?></a>
+                            <a class="nav-link <?= $archivo === $item_activo ? "active" : "" ?>" href="<?= $archivo ?>"><?= $texto ?></a>
                         </li>
                     <?php endforeach; ?>
                 </ul>
