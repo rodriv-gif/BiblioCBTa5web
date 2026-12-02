@@ -764,6 +764,7 @@
                 min-height: 36px;
                 padding: 6px 14px;
                 font-size: 13px;
+                 /*JNC*/
             }            
 .actions-row {flex-wrap:wrap;}
 .editor-registro summary {display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; list-style:none; font-weight:500; color:var(--green-main);}

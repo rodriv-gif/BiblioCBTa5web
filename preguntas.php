@@ -2,6 +2,7 @@
 <?php
 require_once __DIR__ . "/includes/sesion.php";
 require_once __DIR__ . "/config/conexion.php";
+require_once __DIR__ . "/includes/consultas_inicio.php";
 
 if (!isset($conexion) || !($conexion instanceof mysqli)) {
     die("No se encontró una conexión MySQLi válida.");
@@ -330,7 +331,7 @@ $telefonoBiblioteca = trim(
                         >
 
                             <img
-                                src="./img/logo-cbta5-blanco.png"
+                                src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>"
                                 alt="Logotipo del CBTa No. 5"
                                 class="brand-logo"
                             />

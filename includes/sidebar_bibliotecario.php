@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../config/conexion.php";
+require_once __DIR__ . "/consultas_inicio.php";
 // Obtiene desde la base de datos el nombre completo y perfil del bibliotecario en sesión
 $pagina_activa = $pagina_activa ?? "";
 
@@ -56,7 +58,7 @@ if ($idBiblioSesion > 0 && isset($conexion)) {
 ?>
 <aside class="sidebar">
     <a href="panel_control.php" class="sidebar-brand">
-        <img src="./img/logo-cbta5-blanco.png" alt="Logotipo del CBTa No. 5" />
+        <img src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>" alt="Logotipo del CBTa No. 5" />
         <span>
             <span class="brand-name d-block">Biblioteca Escolar</span>
             <span class="brand-sub d-block">CBTa No. 5 · Huejutla, Hgo.</span>

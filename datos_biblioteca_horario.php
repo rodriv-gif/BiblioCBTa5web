@@ -1,4 +1,5 @@
 <?php
+/////
 require_once __DIR__ . "/includes/sesion.php";
 exigir_bibliotecario();
 require_once __DIR__ . "/config/conexion.php";
@@ -86,7 +87,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
         $error = "El formulario no es válido.";
     } else {
         $apartado = $_POST["apartado"] ?? "";
-        $grupos = ["informacion" => ["descripcion_biblioteca", "mision", "vision"], "contacto" => ["ubicacion", "telefono", "correo"], "horario" => ["hora_apertura", "hora_cierre"], "cierre" => ["cierre_inicio", "cierre_fin", "cierre_nota"]];
+        $grupos = [
+            "descripcion" => ["descripcion_biblioteca"],
+            "mision" => ["mision"],
+            "vision" => ["vision"],
+            "contacto" => ["ubicacion", "telefono", "correo"],
+            "horario" => ["hora_apertura", "hora_cierre"],
+            "fin_semana" => [],
+            "cierre_periodo" => ["cierre_inicio", "cierre_fin"],
+            "cierre_nota" => ["cierre_nota"]
+        ];
         $limites = ["descripcion_biblioteca"=>3000,"mision"=>3000,"vision"=>3000,"ubicacion"=>255,"telefono"=>40,"correo"=>254,"cierre_nota"=>500,"hora_apertura"=>5,"hora_cierre"=>5,"cierre_inicio"=>10,"cierre_fin"=>10];
         $datos = [];
         $idBibliotecario = (int) ($_SESSION["id_bibliotecario"] ?? 0);
@@ -98,68 +108,107 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                 if (!is_string($valor) || mb_strlen(trim($valor), "UTF-8") > $limites[$campo]) { $error = "Datos no válidos."; break; }
                 $datos[$campo] = trim($valor);
             }
+            if ($apartado === "fin_semana") {
+                $datos["fin_de_semana_cerrado"] = (int) (($_POST["fin_de_semana_cerrado"] ?? "") === "1");
+            }
         }
         if ($error === "") {
-            if ($apartado === "informacion" && in_array("", $datos, true)) $error = "Completa la descripción, misión y visión.";
+            if (in_array($apartado, ["descripcion", "mision", "vision"], true) && trim(reset($datos)) === "") $error = "Este campo no puede quedar vacío.";
             if ($apartado === "contacto" && ($datos["ubicacion"] === "" || ($datos["correo"] !== "" && !filter_var($datos["correo"], FILTER_VALIDATE_EMAIL)))) $error = "Verifica la dirección y el correo.";
             if ($apartado === "horario") {
                 $apertura = $datos["hora_apertura"]; $fin = $datos["hora_cierre"];
-                $datos["fin_de_semana_cerrado"] = (int)(($_POST["fin_de_semana_cerrado"] ?? "") === "1");
                 if (!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $apertura) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $fin) || $apertura >= $fin) $error = "Verifica las horas de atención.";
             }
-            if ($apartado === "cierre") {
-                $desde = $datos["cierre_inicio"]; $hasta = $datos["cierre_fin"]; $nota = $datos["cierre_nota"];
+            if ($apartado === "cierre_periodo") {
+                $desde = $datos["cierre_inicio"]; $hasta = $datos["cierre_fin"];
                 $fechaValida = function($f) { $d = DateTime::createFromFormat("!Y-m-d", $f); return $d && $d->format("Y-m-d") === $f; };
-                if (($desde === "") !== ($hasta === "") || ($desde !== "" && (!$fechaValida($desde) || !$fechaValida($hasta) || $desde > $hasta)) || ($desde === "" && $nota !== "")) $error = "Indica un periodo de cierre válido o deja ambas fechas y nota vacías.";
+                if (($desde === "") !== ($hasta === "") || ($desde !== "" && (!$fechaValida($desde) || !$fechaValida($hasta) || $desde > $hasta))) $error = "Indica un periodo de cierre válido o deja ambas fechas vacías.";
             }
             $informacionBiblioteca = array_replace($informacionBiblioteca, $datos);
         }
         if ($error === "") {
             try {
                 mysqli_begin_transaction($conexion);
-                if ($apartado === "informacion") {
-                    $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET descripcion=?, mision=?, vision=?, fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
-                    mysqli_stmt_bind_param($consulta,"sssii",$datos["descripcion_biblioteca"],$datos["mision"],$datos["vision"],$idBibliotecario,$idBiblioteca);
+                if ($apartado === "descripcion") {
+                    $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET descripcion=?, fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
+                    mysqli_stmt_bind_param($consulta, "sii", $datos["descripcion_biblioteca"], $idBibliotecario, $idBiblioteca);
+                    mysqli_stmt_execute($consulta); mysqli_stmt_close($consulta);
+                } elseif ($apartado === "mision" || $apartado === "vision") {
+                    $columna = $apartado;
+                    $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET " . $columna . "=?, fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
+                    mysqli_stmt_bind_param($consulta, "sii", $datos[$columna], $idBibliotecario, $idBiblioteca);
+                    mysqli_stmt_execute($consulta); mysqli_stmt_close($consulta);
                 } elseif ($apartado === "contacto") {
                     $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET direccion=?, telefono=?, correo=?, fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
                     mysqli_stmt_bind_param($consulta,"sssii",$datos["ubicacion"],$datos["telefono"],$datos["correo"],$idBibliotecario,$idBiblioteca);
+                    mysqli_stmt_execute($consulta); mysqli_stmt_close($consulta);
                 } else {
                     $consulta = mysqli_prepare($conexion, "UPDATE tblbiblioteca SET fecha_actualizada=NOW(), id_bibliotecario=? WHERE id_biblioteca=?");
                     mysqli_stmt_bind_param($consulta,"ii",$idBibliotecario,$idBiblioteca);
+                    mysqli_stmt_execute($consulta); mysqli_stmt_close($consulta);
                 }
-                mysqli_stmt_execute($consulta); mysqli_stmt_close($consulta);
-                if ($apartado === "horario") {
-                $consulta = mysqli_prepare($conexion, "INSERT INTO tblhorarios_biblioteca
-                    (dia_semana, hora_apertura, hora_cierre, cerrado) VALUES (?, ?, ?, ?)
-                    ON DUPLICATE KEY UPDATE hora_apertura = VALUES(hora_apertura),
-                    hora_cierre = VALUES(hora_cierre), cerrado = VALUES(cerrado)");
-                mysqli_stmt_bind_param($consulta, "issi", $dia, $horaApertura, $horaCierre, $cerrado);
-                for ($dia = 1; $dia <= 7; $dia++) {
-                    $cerrado = ($dia >= 6 && $datos["fin_de_semana_cerrado"] === 1) ? 1 : 0;
-                    $horaApertura = $cerrado ? null : $apertura;
-                    $horaCierre = $cerrado ? null : $fin;
-                    mysqli_stmt_execute($consulta);
-                }
-                mysqli_stmt_close($consulta);
 
-                }
-                if ($apartado === "cierre") {
-                if ($desde !== "") {
-                    if ($idCierre > 0) {
-                        $consulta = mysqli_prepare($conexion, "UPDATE tblcierres_biblioteca SET fecha_inicio = ?, fecha_fin = ?, nota = ? WHERE id_cierre = ?");
-                        mysqli_stmt_bind_param($consulta, "sssi", $desde, $hasta, $nota, $idCierre);
-                    } else {
-                        $consulta = mysqli_prepare($conexion, "INSERT INTO tblcierres_biblioteca (fecha_inicio, fecha_fin, nota) VALUES (?, ?, ?)");
-                        mysqli_stmt_bind_param($consulta, "sss", $desde, $hasta, $nota);
+                if ($apartado === "horario") {
+                    // El horario de lunes a viernes se actualiza sin modificar el fin de semana.
+                    $consulta = mysqli_prepare($conexion, "INSERT INTO tblhorarios_biblioteca
+                        (dia_semana, hora_apertura, hora_cierre, cerrado) VALUES (?, ?, ?, 0)
+                        ON DUPLICATE KEY UPDATE hora_apertura=VALUES(hora_apertura),
+                        hora_cierre=VALUES(hora_cierre), cerrado=0");
+                    mysqli_stmt_bind_param($consulta, "iss", $dia, $horaApertura, $horaCierre);
+                    for ($dia = 1; $dia <= 5; $dia++) {
+                        $horaApertura = $apertura;
+                        $horaCierre = $fin;
+                        mysqli_stmt_execute($consulta);
                     }
-                    mysqli_stmt_execute($consulta);
-                    mysqli_stmt_close($consulta);
-                } elseif ($idCierre > 0) {
-                    $consulta = mysqli_prepare($conexion, "DELETE FROM tblcierres_biblioteca WHERE id_cierre = ?");
-                    mysqli_stmt_bind_param($consulta, "i", $idCierre);
-                    mysqli_stmt_execute($consulta);
                     mysqli_stmt_close($consulta);
                 }
+
+                if ($apartado === "fin_semana") {
+                    // Sábado y domingo usan el mismo horario de lunes a viernes cuando están abiertos.
+                    $cerrado = $datos["fin_de_semana_cerrado"];
+                    $horaApertura = $informacionBiblioteca["hora_apertura"];
+                    $horaCierre = $informacionBiblioteca["hora_cierre"];
+                    $consulta = mysqli_prepare($conexion, "INSERT INTO tblhorarios_biblioteca
+                        (dia_semana, hora_apertura, hora_cierre, cerrado) VALUES (?, ?, ?, ?)
+                        ON DUPLICATE KEY UPDATE hora_apertura=VALUES(hora_apertura),
+                        hora_cierre=VALUES(hora_cierre), cerrado=VALUES(cerrado)");
+                    mysqli_stmt_bind_param($consulta, "issi", $dia, $horaApertura, $horaCierre, $cerrado);
+                    for ($dia = 6; $dia <= 7; $dia++) {
+                        mysqli_stmt_execute($consulta);
+                    }
+                    mysqli_stmt_close($consulta);
+                }
+
+                if ($apartado === "cierre_periodo" || $apartado === "cierre_nota") {
+                    // Conserva los datos del otro submódulo al actualizar fechas o nota por separado.
+                    $resultadoCierreActual = mysqli_query($conexion, "SELECT id_cierre, fecha_inicio, fecha_fin, nota FROM tblcierres_biblioteca ORDER BY id_cierre DESC LIMIT 1");
+                    $cierreActual = mysqli_fetch_assoc($resultadoCierreActual) ?: null;
+                    mysqli_free_result($resultadoCierreActual);
+
+                    $idCierreActual = (int) ($cierreActual["id_cierre"] ?? 0);
+                    $fechaInicioActual = $apartado === "cierre_periodo" ? $datos["cierre_inicio"] : (string) ($cierreActual["fecha_inicio"] ?? "");
+                    $fechaFinActual = $apartado === "cierre_periodo" ? $datos["cierre_fin"] : (string) ($cierreActual["fecha_fin"] ?? "");
+                    $notaActual = $apartado === "cierre_nota" ? $datos["cierre_nota"] : (string) ($cierreActual["nota"] ?? "");
+
+                    if ($fechaInicioActual !== "" && $fechaFinActual !== "") {
+                        if ($idCierreActual > 0) {
+                            $consulta = mysqli_prepare($conexion, "UPDATE tblcierres_biblioteca SET fecha_inicio=?, fecha_fin=?, nota=? WHERE id_cierre=?");
+                            mysqli_stmt_bind_param($consulta, "sssi", $fechaInicioActual, $fechaFinActual, $notaActual, $idCierreActual);
+                        } else {
+                            $consulta = mysqli_prepare($conexion, "INSERT INTO tblcierres_biblioteca (fecha_inicio, fecha_fin, nota) VALUES (?, ?, ?)");
+                            mysqli_stmt_bind_param($consulta, "sss", $fechaInicioActual, $fechaFinActual, $notaActual);
+                        }
+                        mysqli_stmt_execute($consulta);
+                        mysqli_stmt_close($consulta);
+                    } elseif ($apartado === "cierre_periodo" && $idCierreActual > 0) {
+                        $consulta = mysqli_prepare($conexion, "DELETE FROM tblcierres_biblioteca WHERE id_cierre=?");
+                        mysqli_stmt_bind_param($consulta, "i", $idCierreActual);
+                        mysqli_stmt_execute($consulta);
+                        mysqli_stmt_close($consulta);
+                    } elseif ($apartado === "cierre_nota" && $notaActual !== "") {
+                        $error = "Primero registra un periodo de cierre para guardar la nota.";
+                        throw new RuntimeException($error);
+                    }
                 }
                 mysqli_commit($conexion);
                 $_SESSION["mensaje_horario"] = "Los cambios se guardaron correctamente.";
@@ -187,11 +236,75 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-        <link rel="stylesheet" href="./css/bootstrap.min.css" />
-        <link rel="stylesheet" href="./css/bibliotecario.css" />
-        <link rel="stylesheet" href="./css/datos_biblioteca.css" />
-        <link rel="stylesheet" href="./css/biblioteca_horarios.css" />
+        <?php $bootstrapCss = __DIR__ . "/css/bootstrap.min.css";
+        if (!is_readable($bootstrapCss)) $bootstrapCss = __DIR__ . "/css/bootstrap_biblioteca_respaldo.min.css"; ?>
+        <style id="bootstrap-biblioteca"><?php readfile($bootstrapCss); ?></style>
+        <?php if (is_readable(__DIR__ . "/css/bibliotecario.css")): ?>
+        <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= filemtime(__DIR__ . '/css/bibliotecario.css') ?>" />
+        <?php endif; ?>
+        <style id="diseno-biblioteca"><?php readfile(__DIR__ . "/css/biblioteca_horarios.css"); ?></style>
 
+        <style id="submodulos-horario">
+        .modulo-desplegable > .modulo-encabezado,
+        .submodulo-desplegable > .submodulo-encabezado {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            list-style: none;
+        }
+        .modulo-desplegable > .modulo-encabezado::-webkit-details-marker,
+        .submodulo-desplegable > .submodulo-encabezado::-webkit-details-marker {
+            display: none;
+        }
+        .modulo-desplegable > .modulo-encabezado {
+            padding: 22px 26px;
+        }
+        .modulo-desplegable > .modulo-encabezado > div:nth-child(2) {
+            flex: 1;
+        }
+        .modulo-flecha {
+            width: 19px;
+            height: 19px;
+            margin-left: auto;
+            transition: transform .2s ease;
+        }
+        .modulo-desplegable[open] > .modulo-encabezado,
+        .submodulo-desplegable[open] > .submodulo-encabezado {
+            background: #e6f4ed;
+        }
+        .modulo-desplegable[open] > .modulo-encabezado .modulo-flecha,
+        .submodulo-desplegable[open] > .submodulo-encabezado .submodulo-flecha {
+            transform: rotate(180deg);
+        }
+        .submodulos-lista {
+            display: grid;
+            gap: 12px;
+            padding: 18px 22px 22px;
+        }
+        .submodulo-desplegable {
+            border: 1px solid #dce5e1;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #fff;
+        }
+        .submodulo-desplegable > .submodulo-encabezado {
+            justify-content: space-between;
+            padding: 15px 18px;
+            color: #124f37;
+            font-weight: 600;
+        }
+        .submodulo-flecha {
+            width: 18px;
+            height: 18px;
+            flex: 0 0 auto;
+            transition: transform .2s ease;
+        }
+        .submodulo-formulario {
+            padding: 18px;
+            border-top: 1px solid #e5ece8;
+        }
+</style>
     </head>
 
     <body>
@@ -367,164 +480,161 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
                     <?php endif; ?>
 
                     <div class="form-layout">
-                            <!-- Columna izquierda -->
+                            <!-- Columna izquierda: módulos principales con submódulos -->
                             <div class="form-column">
-                                <details class="form-card horario-desplegable" name="apartados-horario" <?= $error !== "" && ($_POST["apartado"] ?? "") === "informacion" ? "open" : "" ?>>
-                                    <summary class="horario-encabezado">
-                                        <div class="card-icon">
-                                            <svg class="icon"><use href="#i-school" /></svg>
-                                        </div>
+
+                                <details class="form-card modulo-desplegable" <?= $error !== "" && in_array(($_POST["apartado"] ?? ""), ["descripcion", "mision", "vision"], true) ? "open" : "" ?>>
+                                    <summary class="modulo-encabezado">
+                                        <div class="card-icon"><svg class="icon"><use href="#i-school" /></svg></div>
                                         <div>
                                             <h2 class="card-title">Información de la biblioteca</h2>
                                             <p class="card-subtitle">Estos textos se muestran en la página pública Nosotros.</p>
                                         </div>
-                                        <svg class="icon horario-flecha" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                                        <svg class="icon modulo-flecha"><use href="#i-chevron-down" /></svg>
                                     </summary>
-                                    <form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="informacion">
+                                    <div class="submodulos-lista">
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "descripcion" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Descripción de la biblioteca</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="descripcion">
 
-                                    <div class="field-block">
-                                        <label for="descripcion_biblioteca" class="field-label">Descripción de la biblioteca</label>
-                                        <textarea
-                                            id="descripcion_biblioteca"
-                                            name="descripcion_biblioteca"
-                                            class="form-control"
-                                            rows="3"
-                                            maxlength="3000"
-                                            required
-                                        ><?= escapar_horario($informacionBiblioteca["descripcion_biblioteca"]) ?></textarea>
-                                    </div>
+                                                <div class="field-block mb-0">
+                                                    <label for="descripcion_biblioteca" class="field-label">Descripción de la biblioteca</label>
+                                                    <textarea id="descripcion_biblioteca" name="descripcion_biblioteca" class="form-control" rows="3" maxlength="3000" required><?= escapar_horario($informacionBiblioteca["descripcion_biblioteca"]) ?></textarea>
+                                                </div>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
 
-                                    <div class="field-block">
-                                        <label for="mision" class="field-label">Misión</label>
-                                        <textarea id="mision" name="mision" class="form-control" rows="3" maxlength="3000" required><?= escapar_horario($informacionBiblioteca["mision"]) ?></textarea>
-                                    </div>
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "mision" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Misión</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="mision">
 
-                                    <div class="field-block mb-0">
-                                        <label for="vision" class="field-label">Visión</label>
-                                        <textarea id="vision" name="vision" class="form-control" rows="3" maxlength="3000" required><?= escapar_horario($informacionBiblioteca["vision"]) ?></textarea>
+                                                <div class="field-block mb-0">
+                                                    <label for="mision" class="field-label">Misión</label>
+                                                    <textarea id="mision" name="mision" class="form-control" rows="3" maxlength="3000" required><?= escapar_horario($informacionBiblioteca["mision"]) ?></textarea>
+                                                </div>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
+
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "vision" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Visión</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="vision">
+
+                                                <div class="field-block mb-0">
+                                                    <label for="vision" class="field-label">Visión</label>
+                                                    <textarea id="vision" name="vision" class="form-control" rows="3" maxlength="3000" required><?= escapar_horario($informacionBiblioteca["vision"]) ?></textarea>
+                                                </div>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
                                     </div>
-                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form>
                                 </details>
 
-                                <details class="form-card horario-desplegable" name="apartados-horario" <?= $error !== "" && ($_POST["apartado"] ?? "") === "horario" ? "open" : "" ?>>
-                                    <summary class="horario-encabezado">
-                                        <div class="card-icon">
-                                            <svg class="icon"><use href="#i-clock" /></svg>
+                                <details class="form-card modulo-desplegable" <?= $error !== "" && in_array(($_POST["apartado"] ?? ""), ["horario", "fin_semana"], true) ? "open" : "" ?>>
+                                    <summary class="modulo-encabezado">
+                                        <div class="card-icon"><svg class="icon"><use href="#i-clock" /></svg></div>
+                                        <div>
+                                            <h2 class="card-title">Horario de atención</h2>
+                                            <p class="card-subtitle">Modifica los días y horarios de servicio de la biblioteca.</p>
                                         </div>
-                                        <div><h2 class="card-title">Horario de atención</h2><p class="card-subtitle">Modifica los días y horarios de servicio de la biblioteca.</p></div>
-                                        <svg class="icon horario-flecha" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                                        <svg class="icon modulo-flecha"><use href="#i-chevron-down" /></svg>
                                     </summary>
-                                    <form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="horario">
+                                    <div class="submodulos-lista">
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "horario" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Lunes a viernes</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="horario">
 
-                                    <p class="group-label">Lunes a viernes</p>
-                                    <div class="row g-3 mb-3">
-                                        <div class="col-6">
-                                            <label for="hora_apertura" class="field-label">Apertura</label>
-                                            <input
-                                                type="time"
-                                                id="hora_apertura"
-                                                name="hora_apertura"
-                                                class="form-control"
-                                                value="<?= escapar_horario(substr($informacionBiblioteca["hora_apertura"], 0, 5)) ?>"
-                                                required
-                                            />
-                                        </div>
-                                        <div class="col-6">
-                                            <label for="hora_cierre" class="field-label">Cierre</label>
-                                            <input
-                                                type="time"
-                                                id="hora_cierre"
-                                                name="hora_cierre"
-                                                class="form-control"
-                                                value="<?= escapar_horario(substr($informacionBiblioteca["hora_cierre"], 0, 5)) ?>"
-                                                required
-                                            />
-                                        </div>
+                                                <div class="field-block">
+                                                    <div class="row g-3">
+                                                        <div class="col-6">
+                                                            <label for="hora_apertura" class="field-label">Apertura</label>
+                                                            <input type="time" id="hora_apertura" name="hora_apertura" class="form-control" value="<?= escapar_horario(substr($informacionBiblioteca["hora_apertura"], 0, 5)) ?>" required />
+                                                        </div>
+                                                        <div class="col-6">
+                                                            <label for="hora_cierre" class="field-label">Cierre</label>
+                                                            <input type="time" id="hora_cierre" name="hora_cierre" class="form-control" value="<?= escapar_horario(substr($informacionBiblioteca["hora_cierre"], 0, 5)) ?>" required />
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
+
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "fin_semana" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Sábado y domingo</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="fin_semana">
+
+                                                <div class="toggle-row">
+                                                    <span>Cerrados</span>
+                                                    <label class="switch" aria-label="Sábado y domingo cerrados">
+                                                        <input type="checkbox" name="fin_de_semana_cerrado" value="1" <?= (int) $informacionBiblioteca["fin_de_semana_cerrado"] === 1 ? "checked" : "" ?> />
+                                                        <span class="switch-track"></span>
+                                                    </label>
+                                                </div>
+                                                <p class="help-text mb-0"><svg class="icon"><use href="#i-info" /></svg><span>Si se habilita la atención en fin de semana, se utilizará el mismo horario indicado de lunes a viernes.</span></p>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
                                     </div>
-
-                                    <p class="group-label">Sábado y domingo</p>
-                                    <div class="toggle-row">
-                                        <span>Cerrados</span>
-                                        <label class="switch" aria-label="Sábado y domingo cerrados">
-                                            <input
-                                                type="checkbox"
-                                                name="fin_de_semana_cerrado"
-                                                value="1"
-                                                <?= (int) $informacionBiblioteca["fin_de_semana_cerrado"] === 1 ? "checked" : "" ?>
-                                            />
-                                            <span class="switch-track"></span>
-                                        </label>
-                                    </div>
-
-                                    <p class="help-text">
-                                        <svg class="icon"><use href="#i-info" /></svg>
-                                        <span
-                                            >La página Nosotros muestra este horario. Si abres en fin de semana, se usará el mismo horario indicado arriba.</span
-                                        >
-                                    </p>
-                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form>
                                 </details>
 
-                                <details class="form-card horario-desplegable" name="apartados-horario" <?= $error !== "" && ($_POST["apartado"] ?? "") === "cierre" ? "open" : "" ?>>
-                                    <summary class="horario-encabezado">
-                                        <div class="card-icon">
-                                            <svg class="icon"><use href="#i-calendar" /></svg>
-                                        </div>
+                                <details class="form-card modulo-desplegable" <?= $error !== "" && in_array(($_POST["apartado"] ?? ""), ["cierre_periodo", "cierre_nota"], true) ? "open" : "" ?>>
+                                    <summary class="modulo-encabezado">
+                                        <div class="card-icon"><svg class="icon"><use href="#i-calendar" /></svg></div>
                                         <div>
                                             <h2 class="card-title">Cierre temporal</h2>
                                             <p class="card-subtitle">Opcional. Por ejemplo, un periodo vacacional.</p>
                                         </div>
-                                        <svg class="icon horario-flecha" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                                        <svg class="icon modulo-flecha"><use href="#i-chevron-down" /></svg>
                                     </summary>
-                                    <form method="POST" ><input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrf_horario"], ENT_QUOTES, "UTF-8") ?>"><input type="hidden" name="apartado" value="cierre">
+                                    <div class="submodulos-lista">
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "cierre_periodo" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Periodo de cierre</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="cierre_periodo">
 
-                                    <div class="row g-3 mb-3">
-                                        <div class="col-6">
-                                            <label for="cierre_inicio" class="field-label"
-                                                >Desde <span class="optional">(opcional)</span></label
-                                            >
-                                            <input
-                                                type="date"
-                                                id="cierre_inicio"
-                                                name="cierre_inicio"
-                                                class="form-control"
-                                                value="<?= escapar_horario($informacionBiblioteca["cierre_inicio"] ?? "") ?>"
-                                            />
-                                        </div>
-                                        <div class="col-6">
-                                            <label for="cierre_fin" class="field-label"
-                                                >Hasta <span class="optional">(opcional)</span></label
-                                            >
-                                            <input
-                                                type="date"
-                                                id="cierre_fin"
-                                                name="cierre_fin"
-                                                class="form-control"
-                                                value="<?= escapar_horario($informacionBiblioteca["cierre_fin"] ?? "") ?>"
-                                            />
-                                        </div>
+                                                <div class="row g-3">
+                                                    <div class="col-6">
+                                                        <label for="cierre_inicio" class="field-label">Desde (opcional)</label>
+                                                        <input type="date" id="cierre_inicio" name="cierre_inicio" class="form-control" value="<?= escapar_horario($informacionBiblioteca["cierre_inicio"] ?? "") ?>" />
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label for="cierre_fin" class="field-label">Hasta (opcional)</label>
+                                                        <input type="date" id="cierre_fin" name="cierre_fin" class="form-control" value="<?= escapar_horario($informacionBiblioteca["cierre_fin"] ?? "") ?>" />
+                                                    </div>
+                                                </div>
+                                                <p class="help-text"><svg class="icon"><use href="#i-info" /></svg><span>Si hoy cae dentro de este rango, la biblioteca se muestra como <strong>Cerrada</strong>.</span></p>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
+
+                                        <details class="submodulo-desplegable" <?= $error !== "" && ($_POST["apartado"] ?? "") === "cierre_nota" ? "open" : "" ?>>
+                                            <summary class="submodulo-encabezado"><span>Nota del cierre</span><svg class="icon submodulo-flecha"><use href="#i-chevron-down" /></svg></summary>
+                                            <form method="POST" class="submodulo-formulario">
+                                    <input type="hidden" name="csrf" value="<?= escapar_horario($_SESSION["csrf_horario"]) ?>">
+                                    <input type="hidden" name="apartado" value="cierre_nota">
+
+                                                <div class="field-block mb-0">
+                                                    <label for="cierre_nota" class="field-label">Nota (opcional)</label>
+                                                    <textarea id="cierre_nota" name="cierre_nota" class="form-control" rows="3" maxlength="500" placeholder="Ej. Periodo vacacional de verano"><?= escapar_horario($informacionBiblioteca["cierre_nota"] ?? "") ?></textarea>
+                                                </div>
+                                                <p class="help-text"><svg class="icon"><use href="#i-info" /></svg><span>La nota aparece en la página Nosotros y requiere que exista un periodo de cierre.</span></p>
+                                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div>
+                                            </form>
+                                        </details>
                                     </div>
-
-                                    <div class="field-block">
-                                        <label for="cierre_nota" class="field-label">Nota <span class="optional">(opcional)</span></label>
-                                        <textarea
-                                            id="cierre_nota"
-                                            name="cierre_nota"
-                                            class="form-control"
-                                            rows="3"
-                                            maxlength="500"
-                                            placeholder="Ej. Periodo vacacional de verano"
-                                        ><?= escapar_horario($informacionBiblioteca["cierre_nota"] ?? "") ?></textarea>
-                                    </div>
-
-                                    <p class="help-text">
-                                        <svg class="icon"><use href="#i-info" /></svg>
-                                        <span
-                                            >Si hoy cae dentro de este rango, la biblioteca se muestra como <strong>Cerrada</strong> aunque
-                                            el horario normal diga otra cosa. La nota aparece en la página Nosotros.</span
-                                        >
-                                    </p>
-                                <div class="actions-row mt-3"><button type="submit" class="btn btn-primary-brand" <?= !$informacionDesdeBD ? "disabled" : "" ?>>Guardar cambios</button></div></form>
                                 </details>
                             </div>
 
@@ -598,7 +708,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
         <?php include "includes/iconos.php"; ?>
         <?php include "includes/iconos_catalogo.php"; ?>
 
-        <script src="./js/bootstrap.bundle.min.js"></script>
+        <?php $bootstrapJs = __DIR__ . "/js/bootstrap.bundle.min.js";
+        if (!is_readable($bootstrapJs)) $bootstrapJs = __DIR__ . "/js/bootstrap_biblioteca_respaldo.min.js"; ?>
+        <script><?php readfile($bootstrapJs); ?></script>
         <script src="./js/ver_password.js"></script>
     </body>
 </html>

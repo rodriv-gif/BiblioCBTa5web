@@ -2,6 +2,7 @@
 <?php
 require "includes/sesion.php";
 require "config/conexion.php";
+require "includes/consultas_inicio.php";
 
 // Valores de respaldo de la información de la biblioteca.
 $informacionBiblioteca = [
@@ -406,7 +407,7 @@ $cierreTemporalActivo =
                         >
 
                             <img
-                                src="./img/logo-cbta5-blanco.png"
+                                src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>"
                                 alt="Logotipo del CBTa No. 5"
                                 class="brand-logo"
                             />
@@ -583,11 +584,15 @@ $cierreTemporalActivo =
 
                             <div class="d-flex align-items-center gap-4">
 
-                                <img
-                                    src="./img/logo-cbta5.png"
-                                    alt="Escudo del CBTa No. 5"
-                                    height="120"
-                                />
+                                <div class="bg-success rounded-3 p-3 flex-shrink-0">
+
+                                    <img
+                                        src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>"
+                                        alt="Escudo del CBTa No. 5"
+                                        height="120"
+                                    />
+
+                                </div>
 
                                 <div>
 

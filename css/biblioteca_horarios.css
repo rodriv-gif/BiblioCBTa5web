@@ -1,4 +1,6 @@
+
 :root {
+    
     --green-main: #0f5132;
     --green-medium: #2e7d58;
     --green-dark: #0a3d26;
@@ -753,6 +755,7 @@ textarea.form-control {
 
     .actions-row .btn {
         flex: 1;
+        /*JNC*/
     }
 }
 

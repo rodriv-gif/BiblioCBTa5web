@@ -21,6 +21,7 @@ $nombre_lector = htmlspecialchars($_SESSION["nombre"] ?? "Lector");
 // Número rojo de la campana y etiqueta Alumno / Trabajador
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/consultas_lector.php";
+require_once __DIR__ . "/consultas_inicio.php";
 $es_lector_ahora = ($_SESSION["tipo"] ?? "") === "lector";
 $avisos_nuevos   = $es_lector_ahora ? contar_avisos_nuevos($conexion) : 0;
 $tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
@@ -29,7 +30,7 @@ $tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
     <nav class="navbar navbar-expand-lg w-100 py-0">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="mi_cuenta.php">
-                <img src="./img/logo-cbta5-blanco.png" alt="Logotipo del CBTa No. 5" class="brand-logo" />
+                <img src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>" alt="Logotipo del CBTa No. 5" class="brand-logo" />
                 <span>
                     <span class="brand-name d-block">Biblioteca Escolar</span>
                     <span class="brand-sub d-block">CBTa No. 5 · Huejutla, Hgo.</span>

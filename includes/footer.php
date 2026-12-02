@@ -9,7 +9,7 @@ $pie = datos_biblioteca($conexion);
         <div class="row g-4">
             <div class="col-lg-5">
                 <div class="d-flex align-items-center gap-3">
-                    <img src="./img/logo-cbta5-blanco.png" alt="Logotipo del CBTa No. 5" class="footer-logo" />
+                    <img src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>" alt="Logotipo del CBTa No. 5" class="footer-logo" />
                     <div>
                         <p class="footer-brand mb-0"><?= htmlspecialchars($pie["nombre_biblioteca"] ?? "") ?></p>
                         <?php if (!empty($pie["lema"])): ?>

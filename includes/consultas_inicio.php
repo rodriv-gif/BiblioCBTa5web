@@ -2,11 +2,28 @@
 // Datos de la tarjeta "Hoy en la biblioteca" de la página de inicio (sitio público).
 // Usa los ayudantes de includes/bd.php (MySQLi procedimental con la conexión $conexion).
 require_once __DIR__ . "/bd.php";
+require_once __DIR__ . "/../config/rutas.php";
 
 // Datos de la biblioteca (inicio y pie de página)
 function datos_biblioteca($conexion)
 {
     return consultar_una($conexion, "SELECT nombre_biblioteca, lema, direccion, telefono, correo FROM tblbiblioteca ORDER BY id_biblioteca LIMIT 1");
+}
+
+// Dirección del logo que el bibliotecario sube en Datos de la biblioteca (tblbiblioteca.logo).
+// Si no hay logo o la ruta no sirve, devuelve el logo blanco que viene con el sitio.
+function logo_biblioteca($conexion)
+{
+    static $logo = null;
+
+    if ($logo !== null) {
+        return $logo;
+    }
+
+    $ruta = consultar_valor($conexion, "SELECT logo FROM tblbiblioteca ORDER BY id_biblioteca LIMIT 1", [], false);
+    $logo = url_upload($ruta, "./img/logo-cbta5-blanco.png");
+
+    return $logo;
 }
 
 // Devuelve las claves de tblconfiguracion como arreglo: $config["multa_por_dia"]
