@@ -67,7 +67,7 @@ function subir_general($campo) {
         throw new RuntimeException("Solo se permiten imágenes PNG y JPG válidas.");
     }
 
-    $directorio = __DIR__ . DIRECTORY_SEPARATOR . "upload" . DIRECTORY_SEPARATOR . "biblioteca";
+    $directorio = RUTA_UPLOAD . "biblioteca";
     if (!is_dir($directorio) && !mkdir($directorio, 0755, true) && !is_dir($directorio)) {
         throw new RuntimeException("No se pudo crear la carpeta upload/biblioteca. Verifica los permisos del servidor.");
     }
@@ -81,26 +81,12 @@ function subir_general($campo) {
         throw new RuntimeException("No se pudo guardar la imagen en el servidor.");
     }
 
-    // La ruta guardada en MySQL es relativa a la carpeta de este sitio web.
+    // En MySQL se guarda la ruta "upload/biblioteca/archivo"; RUTA_UPLOAD dice dónde está la carpeta real.
     return "upload/biblioteca/" . $nombre;
 }
 
 function url_imagen_general($ruta, $predeterminada) {
-    $ruta = trim((string) $ruta);
-    if ($ruta === "") {
-        return $predeterminada;
-    }
-
-    $ruta = str_replace("\\", "/", $ruta);
-    $ruta = ltrim($ruta, "/");
-    // Evita que una ruta almacenada en la BD pueda salir de la carpeta del sitio.
-    if (strpos($ruta, "../") !== false || strpos($ruta, "..\\") !== false) {
-        return $predeterminada;
-    }
-
-    $archivo = __DIR__ . DIRECTORY_SEPARATOR . str_replace("/", DIRECTORY_SEPARATOR, $ruta);
-    $version = is_file($archivo) ? (string) filemtime($archivo) : (string) time();
-    return "./" . $ruta . "?v=" . rawurlencode($version);
+    return url_upload($ruta, $predeterminada);
 }
 
 try {
@@ -177,7 +163,7 @@ try {
                     throw new RuntimeException("La imagen se recibió, pero no se confirmó la actualización del registro en la base de datos.");
                 }
             } catch (Throwable $e) {
-                $archivoNuevo = __DIR__ . DIRECTORY_SEPARATOR . str_replace("/", DIRECTORY_SEPARATOR, $ruta);
+                $archivoNuevo = archivo_upload($ruta);
                 if (is_file($archivoNuevo)) {
                     @unlink($archivoNuevo);
                 }

@@ -2,6 +2,7 @@
 // Datos de la tarjeta "Hoy en la biblioteca" de la página de inicio (sitio público).
 // Usa los ayudantes de includes/bd.php (MySQLi procedimental con la conexión $conexion).
 require_once __DIR__ . "/bd.php";
+require_once __DIR__ . "/../config/rutas.php";
 
 // Datos de la biblioteca (inicio y pie de página)
 function datos_biblioteca($conexion)
@@ -19,18 +20,8 @@ function logo_biblioteca($conexion)
         return $logo;
     }
 
-    $logo = "./img/logo-cbta5-blanco.png";
-    $ruta = trim((string) consultar_valor($conexion, "SELECT logo FROM tblbiblioteca ORDER BY id_biblioteca LIMIT 1", [], false));
-    $ruta = ltrim(str_replace("\\", "/", $ruta), "/");
-
-    if ($ruta !== "" && strpos($ruta, "..") === false) {
-        $archivo = __DIR__ . "/../" . $ruta;
-
-        // El número al final evita que el navegador muestre el logo anterior
-        if (is_file($archivo)) {
-            $logo = "./" . $ruta . "?v=" . filemtime($archivo);
-        }
-    }
+    $ruta = consultar_valor($conexion, "SELECT logo FROM tblbiblioteca ORDER BY id_biblioteca LIMIT 1", [], false);
+    $logo = url_upload($ruta, "./img/logo-cbta5-blanco.png");
 
     return $logo;
 }

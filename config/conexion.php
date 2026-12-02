@@ -10,5 +10,6 @@ if (!$conexion) {
     die("Error de conexión: " . mysqli_connect_error());
 }
 mysqli_set_charset($conexion, "utf8mb4");
-$dirPortadas = __DIR__ . '/../upload/libros/principales/';
-$urlPortadas = './upload/libros/principales/';
+require_once __DIR__ . "/rutas.php";
+$dirPortadas = RUTA_UPLOAD . 'libros/principales/';
+$urlPortadas = URL_UPLOAD . 'libros/principales/';

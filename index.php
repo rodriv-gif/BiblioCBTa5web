@@ -310,7 +310,7 @@
                         <?php foreach ($books as $book): ?>
                             <div class="col">
                                 <a href="detalle_libro.php?id=<?= (int) $book["id_libro"] ?>" class="book-card d-block text-decoration-none">
-                                    <img src="upload/libros/principales/<?= htmlspecialchars($book["portada"]) ?>"
+                                    <img src="<?= htmlspecialchars($urlPortadas) ?><?= htmlspecialchars($book["portada"]) ?>"
                                          alt="Portada de <?= htmlspecialchars($book["titulo_libro"]) ?>"
                                          class="book-cover w-100" />
                                     <h3 class="book-title"><?= htmlspecialchars($book["titulo_libro"]) ?></h3>
