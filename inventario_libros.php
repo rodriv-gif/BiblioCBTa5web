@@ -81,6 +81,7 @@ if ($stmt) {
 if (!$esAjax):
     $sqlCategorias = "SELECT id_categoria, nombre FROM tblcategorias ORDER BY nombre ASC";
     $resCategorias = mysqli_query($conexion, $sqlCategorias);
+    $verCssBiblio  = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '4';
 ?>
 <!doctype html>
 <html lang="es">
@@ -94,7 +95,7 @@ if (!$esAjax):
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
-        <link rel="stylesheet" href="./css/bibliotecario.css?v=2" />
+        <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= $verCssBiblio ?>" />
     </head>
 
     <body class="d-flex flex-column min-vh-100">
@@ -222,7 +223,14 @@ if (!$esAjax):
                                                     <td>
                                                         <div class="d-flex align-items-center gap-3">
                                                             <?php if ($tienePortada): ?>
-                                                                <img src="<?= htmlspecialchars($urlPortadas . $nombrePortada) ?>" alt="Portada" class="thumb-cover" />
+                                                                <img
+                                                                    src="<?= htmlspecialchars($urlPortadas . $nombrePortada) ?>"
+                                                                    alt="Portada"
+                                                                    width="44"
+                                                                    height="62"
+                                                                    loading="lazy"
+                                                                    class="thumb-cover"
+                                                                />
                                                             <?php else: ?>
                                                                 <div class="thumb-cover">CBTa</div>
                                                             <?php endif; ?>
@@ -312,6 +320,6 @@ if ($esAjax) {
 
         <script src="./js/bootstrap.bundle.min.js"></script>
         <script src="./js/ver_password.js"></script>
-        <script src="./js/inventario_libros.js?v=1"></script>
+        <script src="./js/inventario_libros.js?v=2"></script>
     </body>
 </html>

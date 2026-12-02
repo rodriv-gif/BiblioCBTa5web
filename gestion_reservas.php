@@ -435,6 +435,7 @@ if ($stmtList) {
 }
 
 $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM tbltipo_prestamo ORDER BY id_tipo_prestamo DESC");
+$verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '4';
 ?>
 <!doctype html>
 <html lang="es">
@@ -448,8 +449,8 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
-        <link rel="stylesheet" href="./css/bibliotecario.css?v=2" />
-        <link rel="stylesheet" href="./css/gestion_reservas.css?v=3" />
+        <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= $verCssBiblio ?>" />
+        <link rel="stylesheet" href="./css/gestion_reservas.css?v=4" />
     </head>
 
     <body>
