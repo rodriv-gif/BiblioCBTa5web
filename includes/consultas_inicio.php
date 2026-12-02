@@ -89,7 +89,7 @@ function texto_horario($horario)
         return "Hoy no hay servicio";
     }
 
-    return "Hoy, " . date("g:i", strtotime($horario["hora_apertura"])) . " a " . date("g:i", strtotime($horario["hora_cierre"]));
+    return "Hoy, " . date("G:i", strtotime($horario["hora_apertura"])) . " a " . date("G:i", strtotime($horario["hora_cierre"]));
 }
 
 // Texto del periodo de cierre: "Vacaciones de invierno: del 22/12/2026 al 05/01/2027"

@@ -1,0 +1,39 @@
+/* Catálogo público: enlace de regreso y paginación (la misma del catálogo del lector) */
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--green-main);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+}
+.back-link:hover {
+    text-decoration: underline;
+    color: var(--green-dark);
+}
+.back-link .icon {
+    width: 18px;
+    height: 18px;
+}
+
+.pagination-nav .page-link {
+    color: var(--text-main);
+    border: 1px solid var(--border-card);
+    border-radius: 8px;
+    margin: 0 3px;
+    min-width: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.pagination-nav .page-item.active .page-link {
+    background-color: var(--green-main);
+    border-color: var(--green-main);
+    color: #ffffff;
+}
+.pagination-nav .page-link .icon {
+    width: 16px;
+    height: 16px;
+}

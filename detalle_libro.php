@@ -1,11 +1,9 @@
 <?php
 session_start();
 
-// Verifica que exista una sesión activa antes de mostrar el detalle del libro
-if (!isset($_SESSION['id_cuenta']) && !isset($_SESSION['id_bibliotecario'])) {
-    header('Location: login.php?error=acceso_denegado');
-    exit;
-}
+// El detalle lo puede ver cualquier visitante; quien tiene sesión ve el encabezado de su cuenta
+$esVisitante = !isset($_SESSION['id_cuenta']) && !isset($_SESSION['id_bibliotecario']);
+$urlCatalogo = $esVisitante ? 'catalogo_publico.php' : 'catalogo.php';
 
 require_once __DIR__ . '/config/conexion.php';
 $pagina_activa = "catalogo.php";
@@ -63,7 +61,7 @@ if ($idLibro && is_numeric($idLibro)) {
 
 // Regresa al catálogo si el ID no existe o es inválido
 if (!$libro) {
-    header('Location: catalogo.php');
+    header('Location: ' . $urlCatalogo);
     exit;
 }
 
@@ -93,11 +91,11 @@ $tienePortada  = ($rutaFisica !== '' && file_exists($rutaFisica));
     <body class="d-flex flex-column min-vh-100">
         <?php include "includes/iconos.php"; ?>
         <?php include "includes/iconos_catalogo.php"; ?>
-        <?php include "includes/header_lector.php"; ?>
+        <?php include $esVisitante ? "includes/header.php" : "includes/header_lector.php"; ?>
 
         <main class="flex-grow-1 py-4">
             <div class="container">
-                <a href="catalogo.php" class="back-link mb-3">
+                <a href="<?= $urlCatalogo ?>" class="back-link mb-3">
                     <svg class="icon"><use href="#i-arrow-left" /></svg> Volver al catálogo
                 </a>
 

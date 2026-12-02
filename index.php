@@ -309,7 +309,7 @@
                     <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3">
                         <?php foreach ($books as $book): ?>
                             <div class="col">
-                                <a href="login.php" class="book-card d-block text-decoration-none">
+                                <a href="detalle_libro.php?id=<?= (int) $book["id_libro"] ?>" class="book-card d-block text-decoration-none">
                                     <img src="upload/libros/principales/<?= htmlspecialchars($book["portada"]) ?>"
                                          alt="Portada de <?= htmlspecialchars($book["titulo_libro"]) ?>"
                                          class="book-cover w-100" />
@@ -325,8 +325,8 @@
                     </div>
 
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4 pt-4 border-top">
-                        <span class="text-secondary">Para ver todos los libros y sus detalles, inicia sesión con tu cuenta.</span>
-                        <a href="login.php" class="btn btn-brand">Ver más →</a>
+                        <span class="text-secondary">Consulta todos los libros de la biblioteca y entra a cada uno para ver su detalle.</span>
+                        <a href="catalogo_publico.php" class="btn btn-brand">Ver todo el catálogo →</a>
                     </div>
                 </div>
             </section>
