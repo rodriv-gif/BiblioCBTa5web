@@ -11,6 +11,7 @@ if (!isset($_SESSION['id_bibliotecario'])) {
 require_once __DIR__ . '/config/conexion.php';
 $pagina_activa = "gestion_reservas.php";
 $ahora         = date('Y-m-d H:i:s');
+$hoyFecha      = date('Y-m-d');
 $error         = '';
 
 // Responde en vivo al buscador de alumnos y trabajadores del filtro de préstamos (máximo 8 coincidencias)
@@ -190,6 +191,8 @@ if ($fechaInicio !== '' && $fechaFin !== '' && $fechaInicio > $fechaFin) {
     $fechaInicio = $fechaFin;
     $fechaFin    = $tempFecha;
 }
+
+$esFiltroHoy = ($fechaInicio === $hoyFecha && $fechaFin === $hoyFecha);
 
 $tipoLectorSel  = '';
 $idLectorSel    = 0;
@@ -460,7 +463,7 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
                 <div class="admin-content">
                     <div class="mb-4">
                         <h1 class="page-title">Gestión de reservas</h1>
-                        <p class="page-subtitle mb-0">Revisa préstamos por periodo y alumno, consulta las reservas por estado o confirma préstamos en mostrador.</p>
+                        <p class="page-subtitle mb-0">Revisa préstamos por periodo o del día de hoy, consulta las reservas por estado o confirma préstamos en mostrador.</p>
                     </div>
 
                     <?php if ($error !== ''): ?>
@@ -472,9 +475,17 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
                     <?php endif; ?>
 
                     <section id="consulta-prestamos" class="panel p-4 mb-4">
-                        <div class="mb-3">
-                            <h2 class="h6 fw-semibold section-green-title mb-1">Libros prestados por periodo y por alumno</h2>
-                            <p class="small text-secondary mb-0">Elige un rango de fechas para ver el total general, o busca a un alumno por nombre o matrícula para ver sus préstamos.</p>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h2 class="h6 fw-semibold section-green-title mb-1">Libros prestados por periodo y por alumno</h2>
+                                <p class="small text-secondary mb-0">Pulsa «Hoy» para consultar el día actual, elige un rango de fechas o busca un alumno específico.</p>
+                            </div>
+                            <a
+                                href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>&fecha_inicio=<?= $hoyFecha ?>&fecha_fin=<?= $hoyFecha ?>&lector=<?= urlencode($lectorFiltro) ?>&lector_texto=<?= urlencode($lectorTexto) ?>#consulta-prestamos"
+                                class="filter-tab <?= $esFiltroHoy ? 'active' : '' ?>"
+                            >
+                                Hoy (<?= date('d/m/Y') ?>)
+                            </a>
                         </div>
 
                         <form id="formConsultaPeriodo" method="GET" action="gestion_reservas.php#consulta-prestamos" class="row g-3 align-items-end">
@@ -485,12 +496,12 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
 
                             <div class="col-sm-6 col-lg-2">
                                 <label for="fecha_inicio" class="form-label small fw-medium mb-1">Fecha inicial</label>
-                                <input type="date" name="fecha_inicio" id="fecha_inicio" class="form-control" value="<?= htmlspecialchars($fechaInicio) ?>" />
+                                <input type="date" name="fecha_inicio" id="fecha_inicio" max="<?= $hoyFecha ?>" class="form-control" value="<?= htmlspecialchars($fechaInicio) ?>" />
                             </div>
 
                             <div class="col-sm-6 col-lg-2">
                                 <label for="fecha_fin" class="form-label small fw-medium mb-1">Fecha final</label>
-                                <input type="date" name="fecha_fin" id="fecha_fin" class="form-control" value="<?= htmlspecialchars($fechaFin) ?>" />
+                                <input type="date" name="fecha_fin" id="fecha_fin" max="<?= $hoyFecha ?>" class="form-control" value="<?= htmlspecialchars($fechaFin) ?>" />
                             </div>
 
                             <div class="col-sm-12 col-lg-5">
@@ -524,14 +535,16 @@ $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM 
 
                         <?php if ($mostrarResumenPrestamos): ?>
                             <?php
-                            if ($fechaInicio !== '' && $fechaFin !== '') {
+                            if ($esFiltroHoy) {
+                                $textoRango = 'Periodo: Hoy (' . date('d/m/Y') . ')';
+                            } elseif ($fechaInicio !== '' && $fechaFin !== '') {
                                 $textoRango = 'Periodo: del ' . date('d/m/Y', strtotime($fechaInicio)) . ' al ' . date('d/m/Y', strtotime($fechaFin));
                             } elseif ($fechaInicio !== '') {
                                 $textoRango = 'Periodo: desde el ' . date('d/m/Y', strtotime($fechaInicio));
                             } elseif ($fechaFin !== '') {
                                 $textoRango = 'Periodo: hasta el ' . date('d/m/Y', strtotime($fechaFin));
                             } else {
-                                $textoRango = 'Periodo: todo su historial (puedes elegir fechas arriba para acotar)';
+                                $textoRango = 'Periodo: todo su historial (puedes pulsar «Hoy» o elegir fechas para acotar)';
                             }
                             ?>
                             <div class="resultado-periodo-box mt-4">

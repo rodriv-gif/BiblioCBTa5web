@@ -1,3 +1,73 @@
+// Cambia entre los apartados del libro desde el submenú lateral o los botones Siguiente / Anterior
+const seccionesLibro = document.querySelectorAll('.seccion-libro');
+const enlacesSubmenuLibro = document.querySelectorAll('#submenuSeccionesLibro .link-seccion-libro');
+const botonesIrSeccion = document.querySelectorAll('.btn-ir-seccion');
+
+function mostrarSeccionLibro(idSeccion) {
+    const destino = document.getElementById(idSeccion);
+    if (!destino || seccionesLibro.length === 0) {
+        return;
+    }
+
+    seccionesLibro.forEach(function (sec) {
+        if (sec.id === idSeccion) {
+            sec.classList.remove('d-none');
+        } else {
+            sec.classList.add('d-none');
+        }
+    });
+
+    enlacesSubmenuLibro.forEach(function (enlace) {
+        if (enlace.getAttribute('data-seccion') === idSeccion) {
+            enlace.classList.add('active');
+        } else {
+            enlace.classList.remove('active');
+        }
+    });
+
+    if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '#' + idSeccion);
+    }
+}
+
+if (seccionesLibro.length > 0) {
+    enlacesSubmenuLibro.forEach(function (enlace) {
+        enlace.addEventListener('click', function (e) {
+            const idDestino = enlace.getAttribute('data-seccion');
+            if (idDestino && document.getElementById(idDestino)) {
+                e.preventDefault();
+                mostrarSeccionLibro(idDestino);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        });
+    });
+
+    botonesIrSeccion.forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            const idDestino = boton.getAttribute('data-destino');
+            if (idDestino) {
+                mostrarSeccionLibro(idDestino);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        });
+    });
+
+    // Abre automáticamente la sección con error del servidor o la indicada en el hash (#sec-...)
+    const campoConErrorServidor = document.querySelector('.seccion-libro .is-invalid');
+    const hashInicial = window.location.hash ? window.location.hash.substring(1) : '';
+
+    if (campoConErrorServidor) {
+        const seccionError = campoConErrorServidor.closest('.seccion-libro');
+        if (seccionError) {
+            mostrarSeccionLibro(seccionError.id);
+        }
+    } else if (hashInicial && document.getElementById(hashInicial)) {
+        mostrarSeccionLibro(hashInicial);
+    } else {
+        mostrarSeccionLibro('sec-identificacion');
+    }
+}
+
 // Permite agregar y quitar filas dinámicas de autores cuando un libro tiene coautores
 const contenedorAutores = document.getElementById('contenedor-autores');
 const btnAgregarAutor = document.getElementById('btnAgregarAutor');
@@ -40,9 +110,80 @@ if (btnAgregarAutor && contenedorAutores) {
     });
 }
 
-// Valida los campos del formulario de libro antes de enviarlos al servidor PHP
+// Verifica en vivo por AJAX que el código ISBN escrito no pertenezca ya a otro libro registrado
 const formLibro = document.getElementById('formLibro');
+const campoIsbn = document.getElementById('isbn');
+let isbnDuplicado = false;
+let mensajeIsbnDuplicado = '';
+let temporizadorIsbn = null;
 
+function consultarIsbnEnServidor(valorIsbn) {
+    if (!formLibro || !campoIsbn) {
+        return;
+    }
+
+    const urlBase = formLibro.getAttribute('data-url-isbn') || 'libro_agregar.php';
+    const separador = urlBase.indexOf('?') !== -1 ? '&' : '?';
+    const urlConsulta = urlBase + separador + 'ajax_isbn=1&isbn=' + encodeURIComponent(valorIsbn);
+
+    fetch(urlConsulta)
+        .then(function (respuesta) {
+            return respuesta.json();
+        })
+        .then(function (datos) {
+            if (campoIsbn.value.trim() !== valorIsbn) {
+                return;
+            }
+            if (datos && datos.duplicado) {
+                isbnDuplicado = true;
+                mensajeIsbnDuplicado = datos.mensaje || 'Este código ISBN ya está registrado en otro libro.';
+                marcarError(campoIsbn, 'feedback-isbn', mensajeIsbnDuplicado);
+            } else {
+                isbnDuplicado = false;
+                mensajeIsbnDuplicado = '';
+                campoIsbn.classList.remove('is-invalid');
+            }
+        })
+        .catch(function () {
+            // Si falla la conexión momentánea, el servidor validará de nuevo al guardar
+        });
+}
+
+if (campoIsbn) {
+    if (campoIsbn.classList.contains('is-invalid')) {
+        const fbInicial = document.getElementById('feedback-isbn');
+        if (fbInicial && fbInicial.textContent.trim() !== '') {
+            isbnDuplicado = true;
+            mensajeIsbnDuplicado = fbInicial.textContent.trim();
+        }
+    }
+
+    campoIsbn.addEventListener('input', function () {
+        const valor = campoIsbn.value.trim();
+        isbnDuplicado = false;
+        mensajeIsbnDuplicado = '';
+        campoIsbn.classList.remove('is-invalid');
+
+        if (temporizadorIsbn) {
+            clearTimeout(temporizadorIsbn);
+        }
+
+        if (valor !== '' && patronIsbn.test(valor)) {
+            temporizadorIsbn = setTimeout(function () {
+                consultarIsbnEnServidor(valor);
+            }, 300);
+        }
+    });
+
+    campoIsbn.addEventListener('blur', function () {
+        const valor = campoIsbn.value.trim();
+        if (valor !== '' && patronIsbn.test(valor)) {
+            consultarIsbnEnServidor(valor);
+        }
+    });
+}
+
+// Valida todos los campos del formulario de libro antes de enviarlos y abre la sección con error si falta algo
 if (formLibro) {
     formLibro.addEventListener('submit', function (e) {
         let esValido = true;
@@ -83,6 +224,9 @@ if (formLibro) {
             esValido = false;
         } else if (!patronIsbn.test(isbn.value.trim())) {
             marcarError(isbn, 'feedback-isbn', 'Ingresa un ISBN-10 o ISBN-13 válido (ej. 978-3-16-148410-0).');
+            esValido = false;
+        } else if (isbnDuplicado) {
+            marcarError(isbn, 'feedback-isbn', mensajeIsbnDuplicado);
             esValido = false;
         }
 
@@ -147,6 +291,14 @@ if (formLibro) {
 
         if (!esValido) {
             e.preventDefault();
+            const primerInvalido = formLibro.querySelector('.is-invalid');
+            if (primerInvalido) {
+                const seccionPadre = primerInvalido.closest('.seccion-libro');
+                if (seccionPadre) {
+                    mostrarSeccionLibro(seccionPadre.id);
+                }
+                primerInvalido.focus();
+            }
         }
     });
 }

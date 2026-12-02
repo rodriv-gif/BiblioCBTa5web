@@ -10,7 +10,42 @@ if (!isset($_SESSION['id_bibliotecario'])) {
 require_once __DIR__ . '/config/conexion.php';
 $pagina_activa = "libro_agregar.php";
 $error         = '';
+$errorIsbn     = '';
 $patronIsbn    = '/^(?:ISBN(?:-1[03])?:? )?(?=[0-9X]{10}$|(?=(?:[0-9]+[- ]){3})[- 0-9X]{13}$|97[89][0-9]{10}$|(?=(?:[0-9]+[- ]){4})[- 0-9]{17}$)(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X]$/';
+
+// Limpia guiones, espacios y prefijo ISBN para detectar duplicados aunque se escriban con o sin guiones
+function limpiarIsbnComparacion($codigo)
+{
+    $limpio = strtoupper(trim($codigo));
+    $limpio = preg_replace('/^ISBN(?:-1[03])?:?\s*/', '', $limpio);
+    return str_replace(['-', ' '], '', $limpio);
+}
+
+// Verifica en vivo por AJAX si el ISBN escrito ya pertenece a otro libro registrado
+if (isset($_GET['ajax_isbn']) && $_GET['ajax_isbn'] === '1') {
+    header('Content-Type: application/json; charset=UTF-8');
+    $isbnConsulta = limpiarIsbnComparacion($_GET['isbn'] ?? '');
+    $respuesta    = ['duplicado' => false, 'mensaje' => ''];
+
+    if ($isbnConsulta !== '') {
+        $sqlVerif  = "SELECT id_libro, titulo_libro FROM tbllibros
+                      WHERE REPLACE(REPLACE(UPPER(ISBN), '-', ''), ' ', '') = ?
+                      LIMIT 1";
+        $stmtVerif = mysqli_prepare($conexion, $sqlVerif);
+        if ($stmtVerif) {
+            mysqli_stmt_bind_param($stmtVerif, "s", $isbnConsulta);
+            mysqli_stmt_execute($stmtVerif);
+            $resVerif = mysqli_stmt_get_result($stmtVerif);
+            if ($libroExistente = mysqli_fetch_assoc($resVerif)) {
+                $respuesta['duplicado'] = true;
+                $respuesta['mensaje']   = 'Este ISBN ya pertenece al libro «' . $libroExistente['titulo_libro'] . '» (ID #' . $libroExistente['id_libro'] . '). Si llegaron más copias, agrégalas en Editar > Ejemplares físicos.';
+            }
+            mysqli_stmt_close($stmtVerif);
+        }
+    }
+    echo json_encode($respuesta);
+    exit;
+}
 
 // Procesa el formulario cuando se envía mediante el método POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -37,24 +72,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Valida en el servidor campos obligatorios, formato ISBN-10/13 y valores numéricos
+    // Valida en el servidor campos obligatorios, formato ISBN-10/13 y que el ISBN no esté duplicado
     if (empty($titulo) || empty($isbn) || $idCategoria <= 0 || $idEditorial <= 0 || $idIdioma <= 0 || count($autoresLimpios) === 0) {
-        $error = 'Servidor: Todos los campos marcados como obligatorios deben completarse.';
+        $error = 'Completa todos los campos obligatorios marcados con asterisco (*).';
     } elseif (!preg_match($patronIsbn, $isbn)) {
-        $error = 'Servidor: Ingresa un código ISBN-10 o ISBN-13 válido.';
+        $error     = 'El formato del código ISBN no es válido.';
+        $errorIsbn = 'Ingresa un ISBN-10 o ISBN-13 válido (ej. 978-3-16-148410-0).';
     } elseif ($paginas !== '' && (!is_numeric($paginas) || (int)$paginas <= 0)) {
-        $error = 'Servidor: El número de páginas debe ser mayor a 0.';
+        $error = 'El número de páginas debe ser mayor a 0.';
     } elseif (!is_numeric($ejemplares) || (int)$ejemplares < 0) {
-        $error = 'Servidor: La cantidad de ejemplares debe ser un número mayor o igual a 0.';
+        $error = 'La cantidad de ejemplares iniciales debe ser un número mayor o igual a 0.';
     } else {
-        // Comprueba que el código ISBN no esté repetido en la base de datos
-        $sqlIsbn  = "SELECT id_libro FROM tbllibros WHERE ISBN = ?";
+        $isbnComparar = limpiarIsbnComparacion($isbn);
+        $sqlIsbn      = "SELECT id_libro, titulo_libro FROM tbllibros
+                         WHERE REPLACE(REPLACE(UPPER(ISBN), '-', ''), ' ', '') = ?
+                         LIMIT 1";
         $stmtIsbn = mysqli_prepare($conexion, $sqlIsbn);
-        mysqli_stmt_bind_param($stmtIsbn, "s", $isbn);
+        mysqli_stmt_bind_param($stmtIsbn, "s", $isbnComparar);
         mysqli_stmt_execute($stmtIsbn);
         $resIsbn = mysqli_stmt_get_result($stmtIsbn);
-        if (mysqli_fetch_assoc($resIsbn)) {
-            $error = 'Servidor: Ya existe un libro registrado con ese ISBN.';
+        if ($dup = mysqli_fetch_assoc($resIsbn)) {
+            $errorIsbn = 'Este ISBN ya pertenece al libro «' . $dup['titulo_libro'] . '» (ID #' . $dup['id_libro'] . '). Si llegaron más copias, agrégalas en Editar > Ejemplares físicos.';
+            $error     = $errorIsbn;
         }
         mysqli_stmt_close($stmtIsbn);
     }
@@ -102,7 +141,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $nuevoIdLibro = mysqli_insert_id($conexion);
                 mysqli_stmt_close($stmtLibro);
 
-                // Guarda el archivo físico en upload/libros/principales/ con el nombre libro + id_libro
                 $nombrePortada = null;
                 if ($subioPortada) {
                     if (!file_exists($dirPortadas)) {
@@ -114,7 +152,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                // Registra uno o varios autores asociados al libro en tbllibro_autor
                 $sqlAutor  = "INSERT INTO tbllibro_autor (id_libro, id_autor) VALUES (?, ?)";
                 $stmtAutor = mysqli_prepare($conexion, $sqlAutor);
                 foreach ($autoresLimpios as $idAutorGuardar) {
@@ -194,7 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
                         <div>
                             <h1 class="page-title">Alta de libro</h1>
-                            <p class="page-subtitle mb-0">Registra la información del ejemplar por secciones y configura su publicación en el catálogo.</p>
+                            <p class="page-subtitle mb-0">Completa cada apartado usando el submenú izquierdo o los botones de avance.</p>
                         </div>
                         <a href="inventario_libros.php" class="btn btn-outline-brand">
                             <svg class="icon"><use href="#i-arrow-left" /></svg> Ir al inventario
@@ -205,11 +242,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
                         <div class="alert alert-danger py-2 mb-4"><?= htmlspecialchars($error) ?></div>
                     <?php endif; ?>
 
-                    <form id="formLibro" method="POST" action="" enctype="multipart/form-data" novalidate class="form-libro-spacious">
-                        <section class="panel p-4 p-lg-5 mb-4">
+                    <form id="formLibro" method="POST" action="" enctype="multipart/form-data" novalidate class="form-libro-spacious" data-url-isbn="libro_agregar.php">
+                        <section id="sec-identificacion" class="panel p-4 p-lg-5 seccion-libro">
                             <div class="mb-4">
                                 <h2 class="h5 fw-semibold section-green-title mb-1">1. Identificación y autores</h2>
-                                <p class="small text-secondary mb-0">Ingresa el título oficial, un ISBN válido y asigna uno o más autores.</p>
+                                <p class="small text-secondary mb-0">Ingresa el título oficial, verifica que el ISBN sea único y asigna uno o más autores.</p>
                             </div>
 
                             <div class="row g-4 mb-4">
@@ -225,14 +262,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
                                         type="text"
                                         name="isbn"
                                         id="isbn"
-                                        class="form-control"
+                                        class="form-control <?= $errorIsbn !== '' ? 'is-invalid' : '' ?>"
                                         pattern="^(?:ISBN(?:-1[03])?:? )?(?=[0-9X]{10}$|(?=(?:[0-9]+[- ]){3})[- 0-9X]{13}$|97[89][0-9]{10}$|(?=(?:[0-9]+[- ]){4})[- 0-9]{17}$)(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X]$"
                                         placeholder="Ej. 978-3-16-148410-0 o 0-306-40615-2"
                                         title="Ingresa un ISBN-10 o ISBN-13 válido"
                                         value="<?= htmlspecialchars($_POST['isbn'] ?? '') ?>"
                                         required
                                     />
-                                    <div id="feedback-isbn" class="invalid-feedback"></div>
+                                    <div id="feedback-isbn" class="invalid-feedback"><?= htmlspecialchars($errorIsbn) ?></div>
                                 </div>
                             </div>
 
@@ -265,9 +302,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
                                     <svg class="icon"><use href="#i-plus" /></svg> Añadir otro autor al libro
                                 </button>
                             </div>
+
+                            <div class="d-flex justify-content-end pt-4 mt-4 border-top">
+                                <button type="button" class="btn btn-brand btn-ir-seccion" data-destino="sec-clasificacion">
+                                    Siguiente: Clasificación <svg class="icon"><use href="#i-arrow-right" /></svg>
+                                </button>
+                            </div>
                         </section>
 
-                        <section class="panel p-4 p-lg-5 mb-4">
+                        <section id="sec-clasificacion" class="panel p-4 p-lg-5 seccion-libro d-none">
                             <div class="mb-4">
                                 <h2 class="h5 fw-semibold section-green-title mb-1">2. Clasificación y ejemplares</h2>
                                 <p class="small text-secondary mb-0">Selecciona su categoría, editorial, idioma y la cantidad inicial de ejemplares.</p>
@@ -336,9 +379,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
                                     <div id="feedback-ejemplares" class="invalid-feedback"></div>
                                 </div>
                             </div>
+
+                            <div class="d-flex justify-content-between pt-4 mt-4 border-top">
+                                <button type="button" class="btn btn-outline-brand btn-ir-seccion" data-destino="sec-identificacion">
+                                    <svg class="icon"><use href="#i-arrow-left" /></svg> Anterior
+                                </button>
+                                <button type="button" class="btn btn-brand btn-ir-seccion" data-destino="sec-publicacion">
+                                    Siguiente: Publicación <svg class="icon"><use href="#i-arrow-right" /></svg>
+                                </button>
+                            </div>
                         </section>
 
-                        <section class="panel p-4 p-lg-5">
+                        <section id="sec-publicacion" class="panel p-4 p-lg-5 seccion-libro d-none">
                             <div class="mb-4">
                                 <h2 class="h5 fw-semibold section-green-title mb-1">3. Publicación en catálogo</h2>
                                 <p class="small text-secondary mb-0">Sube una portada opcional y redacta una breve sinopsis para los lectores.</p>
@@ -368,7 +420,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
                                     <span class="small text-secondary d-block">Si lo desmarcas, quedará guardado en inventario sin mostrarse a los lectores.</span>
                                 </div>
 
-                                <button type="submit" class="btn btn-brand px-4 py-2">Guardar libro</button>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-outline-brand btn-ir-seccion" data-destino="sec-clasificacion">
+                                        <svg class="icon"><use href="#i-arrow-left" /></svg> Anterior
+                                    </button>
+                                    <button type="submit" class="btn btn-brand px-4 py-2">Guardar libro</button>
+                                </div>
                             </div>
                         </section>
                     </form>
@@ -377,7 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_arr
         </div>
 
         <script src="./js/ver_password.js"></script>
-        <script src="./js/validar_libro.js?v=2"></script>
+        <script src="./js/validar_libro.js?v=3"></script>
         <script src="./js/bootstrap.bundle.min.js"></script>
     </body>
 </html>

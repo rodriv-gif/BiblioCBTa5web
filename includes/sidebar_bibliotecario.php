@@ -1,13 +1,31 @@
 <?php
 // Obtiene desde la base de datos el nombre completo y perfil del bibliotecario en sesión
-$pagina_activa  = $pagina_activa ?? "";
+$pagina_activa = $pagina_activa ?? "";
+
+// Submenú de "Alta de libro" (sus 3 apartados)
+$en_alta = ($pagina_activa === "libro_agregar.php");
+$submenu_alta = [
+    "sec-identificacion" => "Identificación y autores",
+    "sec-clasificacion"  => "Clasificación y ejemplares",
+    "sec-publicacion"    => "Publicación en catálogo",
+];
+
+// Submenú al entrar a "Editar libro" desde Inventario (sus 4 apartados incluyendo Ejemplares)
+$en_editar = ($pagina_activa === "libro_editar.php");
+$id_editar_menu = isset($idLibroInt) ? (int)$idLibroInt : (int)($_GET['id'] ?? 0);
+$submenu_editar = [
+    "sec-identificacion" => "Identificación y autores",
+    "sec-clasificacion"  => "Clasificación",
+    "sec-publicacion"    => "Publicación en catálogo",
+    "sec-ejemplares"     => "Ejemplares físicos",
+];
 
 // El submenú de "Datos de la biblioteca" solo se abre en sus 5 páginas
 $en_datos = strpos($pagina_activa, "datos_biblioteca") === 0;
 $submenu = [
-    "datos_biblioteca.php" => "Información general",
-    "datos_biblioteca_horario.php" => "Horario y contacto",
-    "datos_biblioteca_inicio.php" => "Contenido del inicio",
+    "datos_biblioteca.php"           => "Información general",
+    "datos_biblioteca_horario.php"   => "Horario y contacto",
+    "datos_biblioteca_inicio.php"    => "Contenido del inicio",
     "datos_biblioteca_preguntas.php" => "Preguntas frecuentes",
     "datos_biblioteca_politicas.php" => "Políticas del servicio",
 ];
@@ -53,14 +71,52 @@ if ($idBiblioSesion > 0 && isset($conexion)) {
                 </a>
             </li>
             <li>
-                <a href="inventario_libros.php" class="<?= $pagina_activa === 'inventario_libros.php' ? 'active' : '' ?>">
+                <a href="inventario_libros.php" class="<?= $pagina_activa === 'inventario_libros.php' ? 'active' : ($en_editar ? 'parent-active' : '') ?>">
                     <svg class="icon"><use href="#i-book-open" /></svg> Inventario de libros
+                    <?php if ($en_editar): ?>
+                        <svg class="icon chevron"><use href="#i-chevron-down" /></svg>
+                    <?php endif; ?>
                 </a>
+                <?php if ($en_editar): ?>
+                    <ul class="submenu" id="submenuSeccionesLibro">
+                        <?php $primeroEd = true; ?>
+                        <?php foreach ($submenu_editar as $idSec => $textoSec): ?>
+                            <li>
+                                <a
+                                    href="libro_editar.php?id=<?= $id_editar_menu ?>#<?= $idSec ?>"
+                                    data-seccion="<?= $idSec ?>"
+                                    class="link-seccion-libro <?= $primeroEd ? 'active' : '' ?>"
+                                >
+                                    <?= $textoSec ?>
+                                </a>
+                            </li>
+                            <?php $primeroEd = false; ?>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
             </li>
             <li>
-                <a href="libro_agregar.php" class="<?= $pagina_activa === 'libro_agregar.php' ? 'active' : '' ?>">
+                <a href="libro_agregar.php" class="<?= $en_alta ? 'parent-active' : '' ?>">
                     <svg class="icon"><use href="#i-plus" /></svg> Alta de libro
+                    <svg class="icon chevron"><use href="<?= $en_alta ? '#i-chevron-down' : '#i-chevron-right' ?>" /></svg>
                 </a>
+                <?php if ($en_alta): ?>
+                    <ul class="submenu" id="submenuSeccionesLibro">
+                        <?php $primeroAlta = (basename($_SERVER['PHP_SELF'] ?? '') === 'libro_agregar.php'); ?>
+                        <?php foreach ($submenu_alta as $idSec => $textoSec): ?>
+                            <li>
+                                <a
+                                    href="libro_agregar.php#<?= $idSec ?>"
+                                    data-seccion="<?= $idSec ?>"
+                                    class="link-seccion-libro <?= $primeroAlta ? 'active' : '' ?>"
+                                >
+                                    <?= $textoSec ?>
+                                </a>
+                            </li>
+                            <?php $primeroAlta = false; ?>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
             </li>
             <li>
                 <a href="panel_control.php" class="<?= $pagina_activa === 'panel_control.php' ? 'active' : '' ?>">
