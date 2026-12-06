@@ -215,6 +215,7 @@ $texto_info = "Crea tu cuenta con tu matrícula o clave para consultar el catál
         </main>
 
         <?php include "includes/footer.php"; ?>
+        <script src="./js/bootstrap.bundle.min.js"></script>
         <script src="./js/ver_password.js"></script>
     </body>
 </html>

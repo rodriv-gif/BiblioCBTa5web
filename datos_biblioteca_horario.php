@@ -242,6 +242,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $informacionDesdeBD) {
         <?php if (is_readable(__DIR__ . "/css/bibliotecario.css")): ?>
         <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= filemtime(__DIR__ . '/css/bibliotecario.css') ?>" />
         <?php endif; ?>
+        <link rel="stylesheet" href="./css/datos_biblioteca.css?v=<?= is_readable(__DIR__ . '/css/datos_biblioteca.css') ? filemtime(__DIR__ . '/css/datos_biblioteca.css') : '1' ?>" />
         <style id="diseno-biblioteca"><?php readfile(__DIR__ . "/css/biblioteca_horarios.css"); ?></style>
 
         <style id="submodulos-horario">

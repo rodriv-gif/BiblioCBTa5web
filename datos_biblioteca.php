@@ -232,6 +232,7 @@ try {
 
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= is_readable(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '1' ?>" />
+        <link rel="stylesheet" href="./css/datos_biblioteca.css?v=<?= is_readable(__DIR__ . '/css/datos_biblioteca.css') ? filemtime(__DIR__ . '/css/datos_biblioteca.css') : '1' ?>" />
     <style>
         .submodulos-contenido {
             display: grid;

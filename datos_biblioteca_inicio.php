@@ -159,6 +159,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $carga_correcta) {
 
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= is_readable(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '1' ?>" />
+        <link rel="stylesheet" href="./css/datos_biblioteca.css?v=<?= is_readable(__DIR__ . '/css/datos_biblioteca.css') ? filemtime(__DIR__ . '/css/datos_biblioteca.css') : '1' ?>" />
         <style id="estilos-submodulos-inicio">
         .contenido-submodulo {
             border: 1px solid #dce5e1;

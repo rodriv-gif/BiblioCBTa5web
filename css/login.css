@@ -39,6 +39,13 @@
     height: 100px;
 }
 
+/* En móvil y tablet el panel es más angosto: se deja espacio abajo para que los libros no tapen el texto */
+@media (max-width: 991.98px) {
+    .login-info {
+        padding-bottom: 140px;
+    }
+}
+
 /* ---------- Panel derecho (formulario) ---------- */
 .login-panel {
     background-color: var(--gray-light);
