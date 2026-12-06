@@ -117,7 +117,7 @@ $texto_info = "Entra con tu matrícula o clave para consultar el catálogo, rese
 
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
-        <link rel="stylesheet" href="./css/login.css" />
+        <link rel="stylesheet" href="./css/login.css?v=<?= filemtime(__DIR__ . '/css/login.css') ?>" />
         <link rel="stylesheet" href="./css/footer.css" />
     </head>
 
