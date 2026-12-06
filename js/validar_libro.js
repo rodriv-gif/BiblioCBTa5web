@@ -71,7 +71,6 @@ if (seccionesLibro.length > 0) {
 // Permite agregar y quitar filas dinámicas de autores cuando un libro tiene coautores
 const contenedorAutores = document.getElementById('contenedor-autores');
 const btnAgregarAutor = document.getElementById('btnAgregarAutor');
-const patronIsbn = /^(?:ISBN(?:-1[03])?:? )?(?=[0-9X]{10}$|(?=(?:[0-9]+[- ]){3})[- 0-9X]{13}$|97[89][0-9]{10}$|(?=(?:[0-9]+[- ]){4})[- 0-9]{17}$)(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X]$/;
 
 if (btnAgregarAutor && contenedorAutores) {
     btnAgregarAutor.addEventListener('click', function () {
@@ -108,6 +107,40 @@ if (btnAgregarAutor && contenedorAutores) {
             }
         }
     });
+}
+
+// Revisa que el ISBN tenga 13 dígitos (iniciando con 978 o 979) o 10 dígitos, con o sin guiones
+function obtenerErrorFormatoIsbn(codigo) {
+    const texto = codigo.trim().toUpperCase();
+    if (texto === '') {
+        return 'Ingresa el código ISBN del libro.';
+    }
+
+    const sinPrefijo = texto.replace(/^ISBN(?:-1[03])?:?\s*/, '');
+    if (sinPrefijo.indexOf('--') !== -1 || !/^[0-9][0-9\- ]*[0-9X]$/.test(sinPrefijo)) {
+        return 'Usa solo números y guiones (ej. 9786071234567 o 978-607-12-3456-7).';
+    }
+
+    const limpio = sinPrefijo.replace(/[- ]/g, '');
+    if (limpio.length === 13) {
+        if (!/^[0-9]{13}$/.test(limpio)) {
+            return 'La letra X al final solo es válida en códigos ISBN de 10 dígitos.';
+        }
+        const prefijo = limpio.substring(0, 3);
+        if (prefijo !== '978' && prefijo !== '979') {
+            return 'El ISBN de 13 dígitos debe iniciar con 978 o 979.';
+        }
+        return '';
+    }
+
+    if (limpio.length === 10) {
+        if (!/^[0-9]{9}[0-9X]$/.test(limpio)) {
+            return 'En un ISBN de 10 caracteres, los primeros 9 deben ser números.';
+        }
+        return '';
+    }
+
+    return 'Escribiste ' + limpio.length + ' dígitos; el ISBN debe tener 13 dígitos (iniciando con 978/979) o 10 dígitos.';
 }
 
 // Verifica en vivo por AJAX que el código ISBN escrito no pertenezca ya a otro libro registrado
@@ -168,7 +201,7 @@ if (campoIsbn) {
             clearTimeout(temporizadorIsbn);
         }
 
-        if (valor !== '' && patronIsbn.test(valor)) {
+        if (valor !== '' && obtenerErrorFormatoIsbn(valor) === '') {
             temporizadorIsbn = setTimeout(function () {
                 consultarIsbnEnServidor(valor);
             }, 300);
@@ -177,7 +210,13 @@ if (campoIsbn) {
 
     campoIsbn.addEventListener('blur', function () {
         const valor = campoIsbn.value.trim();
-        if (valor !== '' && patronIsbn.test(valor)) {
+        if (valor === '') {
+            return;
+        }
+        const errorFormato = obtenerErrorFormatoIsbn(valor);
+        if (errorFormato !== '') {
+            marcarError(campoIsbn, 'feedback-isbn', errorFormato);
+        } else {
             consultarIsbnEnServidor(valor);
         }
     });
@@ -219,11 +258,9 @@ if (formLibro) {
             esValido = false;
         }
 
-        if (isbn.value.trim() === '') {
-            marcarError(isbn, 'feedback-isbn', 'Por favor ingresa el código ISBN.');
-            esValido = false;
-        } else if (!patronIsbn.test(isbn.value.trim())) {
-            marcarError(isbn, 'feedback-isbn', 'Ingresa un ISBN-10 o ISBN-13 válido (ej. 978-3-16-148410-0).');
+        const mensajeIsbn = obtenerErrorFormatoIsbn(isbn.value);
+        if (mensajeIsbn !== '') {
+            marcarError(isbn, 'feedback-isbn', mensajeIsbn);
             esValido = false;
         } else if (isbnDuplicado) {
             marcarError(isbn, 'feedback-isbn', mensajeIsbnDuplicado);

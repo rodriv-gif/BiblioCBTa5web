@@ -1,3 +1,4 @@
+/* Estilos compartidos del panel del bibliotecario y Datos de la biblioteca */
 :root {
     --green-main: #0f5132;
     --green-medium: #2e7d58;
@@ -38,11 +39,11 @@ body {
 .admin-layout {
     display: flex;
     min-height: 100vh;
-    background: linear-gradient(to right, var(--green-main) 200px, var(--gray-light) 200px);
+    background: linear-gradient(to right, var(--green-main) 210px, var(--gray-light) 210px);
 }
 
 .sidebar {
-    width: 200px;
+    width: 210px;
     flex-shrink: 0;
     background-color: var(--green-main);
     color: #ffffff;
@@ -95,10 +96,10 @@ body {
 .sidebar-menu a {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 16px;
+    gap: 10px;
+    padding: 9px 16px;
     color: #ffffff;
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.25;
     text-decoration: none;
     border-left: 4px solid transparent;
@@ -113,6 +114,7 @@ body {
     background-color: var(--green-medium);
     border-left-color: #ffffff;
     color: #ffffff;
+    font-weight: 500;
 }
 
 .sidebar-menu a.parent-active {
@@ -120,7 +122,7 @@ body {
     font-weight: 600;
 }
 
-.sidebar-menu a .chevron {
+.sidebar-menu .chevron {
     margin-left: auto;
     width: 16px;
     height: 16px;
@@ -149,7 +151,7 @@ body {
 }
 
 .submenu a {
-    padding: 7px 18px 7px 46px;
+    padding: 7px 18px 7px 44px;
     font-size: 12.5px;
     color: #ffffff;
 }
@@ -197,7 +199,7 @@ body {
     margin-top: 2px;
 }
 
-/* ---------- Contenido Principal ---------- */
+/* ---------- Contenido Principal y Paneles ---------- */
 .admin-main {
     flex-grow: 1;
     min-width: 0;
@@ -206,7 +208,7 @@ body {
 }
 
 .admin-content {
-    max-width: 1360px;
+    max-width: 1320px;
     margin: 0 auto;
 }
 
@@ -214,15 +216,278 @@ body {
     font-size: 24px;
     font-weight: 600;
     color: var(--green-main);
-    margin: 0 0 6px 0;
+    margin: 0 0 4px 0;
 }
 
 .page-subtitle {
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: 13.5px;
     margin: 0 0 22px 0;
 }
 
+.panel {
+    background-color: #ffffff;
+    border: 1px solid var(--border-card);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.section-green-title {
+    color: var(--green-main);
+}
+
+/* ---------- Botones y Etiquetas del Panel ---------- */
+.btn-brand,
+.btn-outline-brand,
+.btn-danger-soft {
+    font-weight: 500;
+    border-radius: 8px;
+    padding: 6px 14px;
+    min-height: 38px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.btn-brand {
+    background-color: var(--green-main);
+    color: #ffffff;
+    border: 1.5px solid var(--green-main);
+}
+
+.btn-brand:hover {
+    background-color: var(--green-medium);
+    border-color: var(--green-medium);
+    color: #ffffff;
+}
+
+.btn-outline-brand {
+    background-color: #ffffff;
+    color: var(--green-main);
+    border: 1.5px solid var(--green-main);
+}
+
+.btn-outline-brand:hover {
+    background-color: var(--green-soft);
+    color: var(--green-main);
+}
+
+.btn-danger-soft {
+    background-color: #ffffff;
+    color: var(--red-alert);
+    border: 1.5px solid var(--red-alert);
+}
+
+.btn-danger-soft:hover {
+    background-color: var(--red-soft);
+    color: var(--red-alert);
+}
+
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.tag .icon {
+    width: 15px;
+    height: 15px;
+}
+
+.tag-ok {
+    color: var(--green-success);
+    background-color: var(--green-soft);
+}
+
+.tag-off {
+    color: #475467;
+    background-color: #f2f4f7;
+}
+
+/* ---------- Tablas, Portadas y Paginación ---------- */
+.table-lib {
+    margin: 0;
+}
+
+.table-lib thead th {
+    background-color: var(--gray-light);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 12px 16px;
+    border-bottom: 0;
+}
+
+.table-lib td {
+    padding: 12px 16px;
+    font-size: 13.5px;
+    vertical-align: middle;
+    border-color: var(--border-card);
+}
+
+.table-lib .sub {
+    color: var(--text-muted);
+    font-size: 12.5px;
+    display: block;
+}
+
+.thumb-cover {
+    width: 44px;
+    max-width: 44px;
+    height: 62px;
+    max-height: 62px;
+    border-radius: 6px;
+    object-fit: cover;
+    background-color: var(--green-main);
+    color: #ffffff;
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px;
+    flex-shrink: 0;
+}
+
+img.thumb-cover {
+    padding: 0;
+    display: block;
+}
+
+.cover-mini {
+    width: 96px;
+    max-width: 96px;
+    height: 140px;
+    max-height: 140px;
+    background-color: var(--green-main);
+    border-radius: 6px;
+    padding: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+img.cover-mini {
+    padding: 0;
+    display: block;
+}
+
+.pagination-admin .page-link {
+    color: var(--text-main);
+    border: 1px solid var(--border-card);
+    border-radius: 8px;
+    margin: 0 3px;
+    min-width: 38px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+}
+
+.pagination-admin .page-link:hover {
+    background-color: var(--gray-light);
+    text-decoration: none;
+}
+
+.pagination-admin .page-item.active .page-link {
+    background-color: var(--green-main);
+    border-color: var(--green-main);
+    color: #ffffff;
+}
+
+/* ---------- Modal Cambiar Contraseña y Formularios de Libros ---------- */
+#changePasswordModal .modal-dialog {
+    max-width: 480px;
+}
+
+.modal-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--green-soft);
+    color: var(--green-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.password-field {
+    position: relative;
+}
+
+.password-field .field-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+}
+
+.password-field .form-control {
+    height: 46px;
+    padding: 0 44px 0 42px;
+    border-color: var(--border-field);
+    border-radius: 8px;
+}
+
+.password-field .toggle-password {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 8px;
+}
+
+.form-libro-spacious .form-control,
+.form-libro-spacious .form-select {
+    min-height: 44px;
+    border-color: var(--border-field);
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.form-libro-spacious textarea.form-control {
+    min-height: 110px;
+}
+
+.form-libro-spacious .form-control:focus,
+.form-libro-spacious .form-select:focus {
+    border-color: var(--green-main);
+    box-shadow: 0 0 0 3px rgba(15, 81, 50, 0.1);
+}
+
+.link-add-catalog {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background-color: var(--green-soft);
+    color: var(--green-main);
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.link-add-catalog:hover {
+    background-color: var(--green-main);
+    color: #ffffff;
+}
+
+/* ---------- Tarjetas y Formularios de Datos de la Biblioteca ---------- */
 .breadcrumb-line {
     font-size: 13px;
     color: var(--text-muted);
@@ -265,7 +530,6 @@ body {
     min-width: 0;
 }
 
-/* ---------- Tarjetas y Formularios ---------- */
 .form-card {
     background-color: #ffffff;
     border: 1px solid var(--border-card);
@@ -335,7 +599,7 @@ body {
     margin-bottom: 0;
 }
 
-.form-control {
+.form-card .form-control {
     display: block;
     width: 100%;
     height: 41px;
@@ -348,21 +612,11 @@ body {
     box-sizing: border-box;
 }
 
-textarea.form-control {
+.form-card textarea.form-control {
     height: auto;
     min-height: 80px;
     padding: 9px 13px;
     resize: vertical;
-}
-
-.form-control::placeholder {
-    color: #6b7280;
-}
-
-.form-control:focus {
-    border-color: var(--blue-accent);
-    box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.12);
-    outline: none;
 }
 
 .group-label {
@@ -380,7 +634,6 @@ textarea.form-control {
     margin: 6px 0 0 0;
 }
 
-/* ---------- Switch Fin de Semana ---------- */
 .toggle-row {
     display: flex;
     align-items: center;
@@ -443,7 +696,6 @@ textarea.form-control {
     outline-offset: 2px;
 }
 
-/* ---------- Ayuda y Última Actualización ---------- */
 .help-text {
     display: flex;
     align-items: flex-start;
@@ -511,7 +763,6 @@ textarea.form-control {
     margin: 0;
 }
 
-/* ---------- Listas y Registros Desplegables ---------- */
 .repeat-row {
     border-top: 1px solid var(--border-card);
     margin-top: 14px;
@@ -567,19 +818,6 @@ textarea.form-control {
     display: block;
 }
 
-
-.thumb-cover {
-    width: 44px;
-    max-width: 44px;
-    height: 62px;
-    max-height: 62px;
-    border-radius: 6px;
-    object-fit: cover;
-    background-color: var(--green-main);
-    color: #ffffff;
-    font-size: 10px;
-}
-/* Acordeones de General y Horario */
 .general-desplegable,
 .horario-desplegable {
     padding: 0;
@@ -588,7 +826,6 @@ textarea.form-control {
 
 .general-encabezado,
 .horario-encabezado {
-
     display: flex;
     align-items: center;
     gap: 12px;
@@ -598,20 +835,6 @@ textarea.form-control {
     list-style: none;
 }
 
-img.thumb-cover {
-    padding: 0;
-    display: block;
-}
-
-.cover-mini {
-    width: 96px;
-    max-width: 96px;
-    height: 140px;
-    max-height: 140px;
-    background-color: var(--green-main);
-    border-radius: 6px;
-    padding: 8px;
-    object-fit: cover;
 .general-encabezado::-webkit-details-marker,
 .horario-encabezado::-webkit-details-marker {
     display: none;
@@ -643,24 +866,6 @@ img.thumb-cover {
     transition: transform 0.15s;
 }
 
-img.cover-mini {
-    padding: 0;
-    display: block;
-}
-
-@media (max-width: 991.98px) {
-    .admin-layout {
-        flex-direction: column;
-        background: none;
-    }
-    .sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
-    }
-    .admin-main {
-        padding: 24px 16px;
-    }
 .general-encabezado:hover,
 .horario-encabezado:hover,
 .general-desplegable[open] > .general-encabezado,
@@ -689,7 +894,6 @@ img.cover-mini {
     padding: 22px 24px;
 }
 
-/* ---------- Botones ---------- */
 .actions-row {
     display: flex;
     justify-content: flex-end;
@@ -699,8 +903,7 @@ img.cover-mini {
 }
 
 .btn-primary-brand,
-.btn-secondary-brand,
-.btn-danger-soft {
+.btn-secondary-brand {
     font-size: 14px;
     font-weight: 500;
     border-radius: 8px;
@@ -743,17 +946,6 @@ img.cover-mini {
     border-color: var(--green-main);
 }
 
-.btn-danger-soft {
-    background-color: var(--red-soft);
-    color: var(--red-alert);
-    border: 1.5px solid transparent;
-}
-
-.btn-danger-soft:hover {
-    background-color: #fecdca;
-    color: var(--red-alert);
-}
-
 .btn-add {
     display: inline-flex;
     align-items: center;
@@ -774,10 +966,6 @@ img.cover-mini {
     background-color: var(--green-soft);
 }
 
-/* Submenú lateral desplegable */
-.sidebar-menu a.parent-active {
-    border-left-color: #ffffff;
-    font-weight: 600;
 .btn-primary-brand:disabled,
 .btn-add:disabled {
     opacity: 0.6;
@@ -792,7 +980,6 @@ img.cover-mini {
     outline-offset: 2px;
 }
 
-/* ---------- Carga de Imágenes ---------- */
 .upload-row {
     display: flex;
     gap: 16px;
@@ -807,11 +994,6 @@ img.cover-mini {
     width: 100%;
 }
 
-/* Espaciado amplio y enlaces limpios para formularios de libros */
-.form-libro-spacious .form-control,
-.form-libro-spacious .form-select {
-    min-height: 44px;
-    border-color: var(--border-field);
 .upload-preview {
     height: 130px;
     border: 1.5px dashed var(--border-field);
@@ -888,7 +1070,7 @@ img.cover-mini {
     display: none !important;
 }
 
-/* ---------- Responsive ---------- */
+/* ---------- Adaptación Responsiva ---------- */
 @media (max-width: 991.98px) {
     .admin-layout {
         flex-direction: column;
@@ -903,7 +1085,7 @@ img.cover-mini {
     }
 
     .admin-main {
-        padding: 28px 20px;
+        padding: 24px 16px;
     }
 
     .form-layout,
@@ -914,7 +1096,23 @@ img.cover-mini {
 
 @media (max-width: 575.98px) {
     .admin-main {
-        padding: 20px 12px;
+        padding: 18px 12px;
+    }
+
+    .page-title {
+        font-size: 21px;
+    }
+
+    .table-lib thead th,
+    .table-lib td {
+        padding: 10px 12px;
+        font-size: 13px;
+    }
+
+    .pagination-admin .pagination {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 6px;
     }
 
     .form-card,
@@ -927,6 +1125,5 @@ img.cover-mini {
 
     .actions-row .btn {
         flex: 1;
-         /*JNC*/
     }
 }

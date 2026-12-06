@@ -103,8 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fechaDevolucion = date('Y-m-d', strtotime('+' . $diasAsignados . ' days'));
             }
 
-            $matriculaVal  = $filaReserva['matricula'] !== null ? (int)$filaReserva['matricula'] : null;
-            $numControlVal = $filaReserva['numero_control'] !== null ? (int)$filaReserva['numero_control'] : null;
+            $matriculaVal  = !empty($filaReserva['matricula']) ? (int)$filaReserva['matricula'] : null;
+            $numControlVal = !empty($filaReserva['numero_control']) ? (int)$filaReserva['numero_control'] : null;
             $idEjemplarVal = (int)$filaReserva['id_ejemplar'];
             $estadoPrest   = 1;
 
@@ -264,13 +264,14 @@ if ($mostrarResumenPrestamos) {
     $textoLibreSql  = ($idLectorSel === 0) ? $lectorTexto : '';
     $likeTextoLibre = '%' . $textoLibreSql . '%';
 
+    // Usa CASE WHEN p.numero_control IS NOT NULL porque CONCAT_WS sobre NULL devuelve '' y no NULL
     $sqlPrestamos = "SELECT p.id_prestamo, p.matricula, p.numero_control, p.id_estado_prestamo,
                      p.fecha_prestamo, p.fecha_devolucion,
                      e.id_ejemplar, e.inventario, l.titulo_libro, ep.estado AS nombre_estado,
-                     COALESCE(
-                         CONCAT_WS(' ', a.nombre, a.apellido_paterno, a.apellido_materno),
-                         CONCAT_WS(' ', t.nombre, t.apellido_paterno, t.apellido_materno)
-                     ) AS nombre_lector
+                     CASE
+                         WHEN p.numero_control IS NOT NULL THEN TRIM(CONCAT_WS(' ', t.nombre, t.apellido_paterno, t.apellido_materno))
+                         ELSE TRIM(CONCAT_WS(' ', a.nombre, a.apellido_paterno, a.apellido_materno))
+                     END AS nombre_lector
                      FROM tblprestamos p
                      INNER JOIN tblejemplares e ON e.id_ejemplar = p.id_ejemplar
                      INNER JOIN tbllibros l ON l.id_libro = e.id_libro
@@ -411,13 +412,14 @@ if ($paginaActual > $totalPaginas) {
 }
 $offset = ($paginaActual - 1) * $porPagina;
 
+// Selecciona el nombre de tbltrabajadores cuando r.numero_control tiene valor y de tblalumnos en caso contrario
 $sqlListado = "SELECT r.id_reserva, r.folio, r.matricula, r.numero_control, r.id_ejemplar,
                r.fecha_reserva, r.fecha_limite, r.id_prestamo,
                e.inventario, l.titulo_libro,
-               COALESCE(
-                   CONCAT_WS(' ', a.nombre, a.apellido_paterno, a.apellido_materno),
-                   CONCAT_WS(' ', t.nombre, t.apellido_paterno, t.apellido_materno)
-               ) AS nombre_lector
+               CASE
+                   WHEN r.numero_control IS NOT NULL THEN TRIM(CONCAT_WS(' ', t.nombre, t.apellido_paterno, t.apellido_materno))
+                   ELSE TRIM(CONCAT_WS(' ', a.nombre, a.apellido_paterno, a.apellido_materno))
+               END AS nombre_lector
                " . $joinsYBusqueda . "
                ORDER BY $ordenSql
                LIMIT ? OFFSET ?";
@@ -435,7 +437,8 @@ if ($stmtList) {
 }
 
 $resTiposPrestamo = mysqli_query($conexion, "SELECT id_tipo_prestamo, tipo FROM tbltipo_prestamo ORDER BY id_tipo_prestamo DESC");
-$verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '4';
+$verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '5';
+$verCssReservas   = file_exists(__DIR__ . '/css/gestion_reservas.css') ? filemtime(__DIR__ . '/css/gestion_reservas.css') : '5';
 ?>
 <!doctype html>
 <html lang="es">
@@ -450,7 +453,7 @@ $verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
         <link rel="stylesheet" href="./css/bibliotecario.css?v=<?= $verCssBiblio ?>" />
-        <link rel="stylesheet" href="./css/gestion_reservas.css?v=4" />
+        <link rel="stylesheet" href="./css/gestion_reservas.css?v=<?= $verCssReservas ?>" />
     </head>
 
     <body>
@@ -479,7 +482,7 @@ $verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div>
                                 <h2 class="h6 fw-semibold section-green-title mb-1">Libros prestados por periodo y por alumno</h2>
-                                <p class="small text-secondary mb-0">Pulsa «Hoy» para consultar el día actual, elige un rango de fechas o busca un alumno específico.</p>
+                                <p class="small text-secondary mb-0">Pulsa «Hoy» para consultar el día actual, elige un rango de fechas o busca un alumno o trabajador.</p>
                             </div>
                             <a
                                 href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>&fecha_inicio=<?= $hoyFecha ?>&fecha_fin=<?= $hoyFecha ?>&lector=<?= urlencode($lectorFiltro) ?>&lector_texto=<?= urlencode($lectorTexto) ?>#consulta-prestamos"
@@ -580,11 +583,12 @@ $verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(
                                             <tbody>
                                                 <?php foreach ($listaPrestamosPeriodo as $prest): ?>
                                                     <?php
-                                                    $esTrabP     = !empty($prest['numero_control']);
-                                                    $codLectorP  = $esTrabP ? ('T-' . (int)$prest['numero_control']) : ('A-' . (int)$prest['matricula']);
-                                                    $claveTextoP = $esTrabP ? $prest['numero_control'] : $prest['matricula'];
-                                                    $rolTextoP   = $esTrabP ? 'Trabajador' : 'Alumno';
-                                                    $estIdP      = (int)$prest['id_estado_prestamo'];
+                                                    $esTrabP       = !empty($prest['numero_control']);
+                                                    $codLectorP    = $esTrabP ? ('T-' . (int)$prest['numero_control']) : ('A-' . (int)$prest['matricula']);
+                                                    $claveTextoP   = $esTrabP ? $prest['numero_control'] : $prest['matricula'];
+                                                    $rolTextoP     = $esTrabP ? 'Trabajador' : 'Alumno';
+                                                    $nombreLectorP = trim($prest['nombre_lector'] ?? '') !== '' ? $prest['nombre_lector'] : 'Sin nombre';
+                                                    $estIdP        = (int)$prest['id_estado_prestamo'];
                                                     ?>
                                                     <tr>
                                                         <td>
@@ -592,7 +596,7 @@ $verCssBiblio     = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(
                                                                 href="gestion_reservas.php?estado=<?= urlencode($estadoActual) ?>&q=<?= urlencode($busqueda) ?>&p=<?= $paginaActual ?>&fecha_inicio=<?= urlencode($fechaInicio) ?>&fecha_fin=<?= urlencode($fechaFin) ?>&lector=<?= urlencode($codLectorP) ?>#consulta-prestamos"
                                                                 class="reader-click-link"
                                                             >
-                                                                <?= htmlspecialchars($prest['nombre_lector'] ?? 'Sin nombre') ?>
+                                                                <?= htmlspecialchars($nombreLectorP) ?>
                                                             </a>
                                                             <span class="sub"><?= htmlspecialchars((string)$claveTextoP) ?> · <?= $rolTextoP ?></span>
                                                         </td>
