@@ -11,14 +11,50 @@ require_once __DIR__ . '/config/conexion.php';
 $pagina_activa = "libro_agregar.php";
 $error         = '';
 $errorIsbn     = '';
-$patronIsbn    = '/^(?:ISBN(?:-1[03])?:? )?(?=[0-9X]{10}$|(?=(?:[0-9]+[- ]){3})[- 0-9X]{13}$|97[89][0-9]{10}$|(?=(?:[0-9]+[- ]){4})[- 0-9]{17}$)(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X]$/';
 
-// Limpia guiones, espacios y prefijo ISBN para detectar duplicados aunque se escriban con o sin guiones
+// Limpia guiones, espacios y prefijo ISBN para comparar códigos con o sin guiones
 function limpiarIsbnComparacion($codigo)
 {
     $limpio = strtoupper(trim($codigo));
     $limpio = preg_replace('/^ISBN(?:-1[03])?:?\s*/', '', $limpio);
     return str_replace(['-', ' '], '', $limpio);
+}
+
+// Valida que el ISBN tenga 13 dígitos (iniciando con 978 o 979) o 10 dígitos, con o sin guiones
+function obtenerErrorFormatoIsbn($codigo)
+{
+    $texto = strtoupper(trim($codigo));
+    if ($texto === '') {
+        return 'Ingresa el código ISBN del libro.';
+    }
+
+    $sinPrefijo = preg_replace('/^ISBN(?:-1[03])?:?\s*/', '', $texto);
+    if (strpos($sinPrefijo, '--') !== false || !preg_match('/^[0-9][0-9\- ]*[0-9X]$/', $sinPrefijo)) {
+        return 'Usa solo números y guiones (ej. 9786071234567 o 978-607-12-3456-7).';
+    }
+
+    $limpio   = str_replace(['-', ' '], '', $sinPrefijo);
+    $longitud = strlen($limpio);
+
+    if ($longitud === 13) {
+        if (!preg_match('/^[0-9]{13}$/', $limpio)) {
+            return 'La letra X al final solo es válida en códigos ISBN de 10 dígitos.';
+        }
+        $prefijo = substr($limpio, 0, 3);
+        if ($prefijo !== '978' && $prefijo !== '979') {
+            return 'El ISBN de 13 dígitos debe iniciar con 978 o 979.';
+        }
+        return '';
+    }
+
+    if ($longitud === 10) {
+        if (!preg_match('/^[0-9]{9}[0-9X]$/', $limpio)) {
+            return 'En un ISBN de 10 caracteres, los primeros 9 deben ser números.';
+        }
+        return '';
+    }
+
+    return 'Escribiste ' . $longitud . ' dígitos; el ISBN debe tener 13 dígitos (iniciando con 978/979) o 10 dígitos.';
 }
 
 // Verifica en vivo por AJAX si el ISBN escrito ya pertenece a otro libro registrado
@@ -72,12 +108,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    $mensajeFormatoIsbn = obtenerErrorFormatoIsbn($isbn);
+
     // Valida en el servidor campos obligatorios, formato ISBN-10/13 y que el ISBN no esté duplicado
     if (empty($titulo) || empty($isbn) || $idCategoria <= 0 || $idEditorial <= 0 || $idIdioma <= 0 || count($autoresLimpios) === 0) {
         $error = 'Completa todos los campos obligatorios marcados con asterisco (*).';
-    } elseif (!preg_match($patronIsbn, $isbn)) {
-        $error     = 'El formato del código ISBN no es válido.';
-        $errorIsbn = 'Ingresa un ISBN-10 o ISBN-13 válido (ej. 978-3-16-148410-0).';
+    } elseif ($mensajeFormatoIsbn !== '') {
+        $errorIsbn = $mensajeFormatoIsbn;
+        $error     = $mensajeFormatoIsbn;
     } elseif ($paginas !== '' && (!is_numeric($paginas) || (int)$paginas <= 0)) {
         $error = 'El número de páginas debe ser mayor a 0.';
     } elseif (!is_numeric($ejemplares) || (int)$ejemplares < 0) {
@@ -203,7 +241,8 @@ $autoresSeleccionados = [0];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['autores']) && is_array($_POST['autores'])) {
     $autoresSeleccionados = array_map('intval', $_POST['autores']);
 }
-$verCssBiblio = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '4';
+$verCssBiblio = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DIR__ . '/css/bibliotecario.css') : '5';
+$verJsLibro   = file_exists(__DIR__ . '/js/validar_libro.js') ? filemtime(__DIR__ . '/js/validar_libro.js') : '4';
 ?>
 <!doctype html>
 <html lang="es">
@@ -264,13 +303,12 @@ $verCssBiblio = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DI
                                         name="isbn"
                                         id="isbn"
                                         class="form-control <?= $errorIsbn !== '' ? 'is-invalid' : '' ?>"
-                                        pattern="^(?:ISBN(?:-1[03])?:? )?(?=[0-9X]{10}$|(?=(?:[0-9]+[- ]){3})[- 0-9X]{13}$|97[89][0-9]{10}$|(?=(?:[0-9]+[- ]){4})[- 0-9]{17}$)(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X]$"
-                                        placeholder="Ej. 978-3-16-148410-0 o 0-306-40615-2"
-                                        title="Ingresa un ISBN-10 o ISBN-13 válido"
+                                        placeholder="Ej. 9786071234567 o 978-607-12-3456-7"
                                         value="<?= htmlspecialchars($_POST['isbn'] ?? '') ?>"
                                         required
                                     />
                                     <div id="feedback-isbn" class="invalid-feedback"><?= htmlspecialchars($errorIsbn) ?></div>
+                                    <div class="form-text">Acepta 13 dígitos (iniciando con 978 o 979) o 10 dígitos, con o sin guiones.</div>
                                 </div>
                             </div>
 
@@ -435,7 +473,7 @@ $verCssBiblio = file_exists(__DIR__ . '/css/bibliotecario.css') ? filemtime(__DI
         </div>
 
         <script src="./js/ver_password.js"></script>
-        <script src="./js/validar_libro.js?v=3"></script>
+        <script src="./js/validar_libro.js?v=<?= $verJsLibro ?>"></script>
         <script src="./js/bootstrap.bundle.min.js"></script>
     </body>
 </html>

@@ -27,7 +27,7 @@ $avisos_nuevos   = $es_lector_ahora ? contar_avisos_nuevos($conexion) : 0;
 $tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
 ?>
 <header class="site-header d-flex align-items-center">
-    <nav class="navbar navbar-expand-lg w-100 py-0">
+    <nav class="navbar navbar-expand-lg w-100 py-2 py-lg-0">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="mi_cuenta.php">
                 <img src="<?= htmlspecialchars(logo_biblioteca($conexion)) ?>" alt="Logotipo del CBTa No. 5" class="brand-logo" />
@@ -42,7 +42,7 @@ $tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
             </button>
 
             <div class="collapse navbar-collapse" id="mainMenu">
-                <ul class="navbar-nav mx-lg-auto mb-3 mb-lg-0 gap-lg-1">
+                <ul class="navbar-nav mx-lg-auto mt-3 mt-lg-0 mb-2 mb-lg-0 gap-lg-1">
                     <?php foreach ($menu as $archivo => $texto): ?>
                         <li class="nav-item">
                             <a class="nav-link <?= $archivo === $item_activo ? "active" : "" ?>" href="<?= $archivo ?>"><?= $texto ?></a>
@@ -50,9 +50,9 @@ $tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
                     <?php endforeach; ?>
                 </ul>
 
-                <div class="d-flex align-items-center gap-3 text-white">
+                <div class="header-user-actions d-flex align-items-center flex-wrap gap-3 text-white">
                     <a href="mis_avisos.php" class="position-relative text-white" aria-label="<?= $avisos_nuevos ?> avisos nuevos">
-                        <svg class="icon" style="width: 24px; height: 24px"><use href="#i-bell" /></svg>
+                        <svg class="icon bell-icon"><use href="#i-bell" /></svg>
                         <?php if ($avisos_nuevos > 0): ?>
                             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger bell-badge"><?= $avisos_nuevos ?></span>
                         <?php endif; ?>
@@ -61,7 +61,7 @@ $tipo_lector     = $es_lector_ahora ? tipo_de_lector() : "Invitado";
                         <svg class="icon"><use href="#i-user" /></svg> <?= $nombre_lector ?>
                     </span>
                     <span class="tag tag-ok"><?= $tipo_lector ?></span>
-                    <a href="logout.php" class="btn btn-brand-outline">
+                    <a href="logout.php" class="btn btn-brand-outline ms-auto ms-lg-0">
                         <svg class="icon"><use href="#i-log-out" /></svg> Cerrar sesión
                     </a>
                 </div>

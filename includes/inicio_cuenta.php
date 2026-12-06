@@ -2,6 +2,8 @@
 // Inicio común de las páginas de Mi cuenta. La página define antes: $titulo, $subtitulo, $icono y $pagina_activa.
 require_once __DIR__ . "/utiles.php";
 require_once __DIR__ . "/bd.php";
+$ver_lector = file_exists(__DIR__ . "/../css/lector.css") ? filemtime(__DIR__ . "/../css/lector.css") : "2";
+$ver_cuenta = file_exists(__DIR__ . "/../css/cuenta.css") ? filemtime(__DIR__ . "/../css/cuenta.css") : "2";
 ?>
 <!doctype html>
 <html lang="es">
@@ -15,8 +17,8 @@ require_once __DIR__ . "/bd.php";
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
-        <link rel="stylesheet" href="./css/lector.css" />
-        <link rel="stylesheet" href="./css/cuenta.css" />
+        <link rel="stylesheet" href="./css/lector.css?v=<?= $ver_lector ?>" />
+        <link rel="stylesheet" href="./css/cuenta.css?v=<?= $ver_cuenta ?>" />
         <link rel="stylesheet" href="./css/footer.css" />
     </head>
 
@@ -24,7 +26,7 @@ require_once __DIR__ . "/bd.php";
         <?php include "includes/iconos.php"; ?>
         <?php include "includes/header_lector.php"; ?>
 
-        <main class="flex-grow-1 py-5">
+        <main class="flex-grow-1 py-4 py-md-5">
             <div class="container">
                 <a href="mi_cuenta.php" class="link-arrow mb-3">
                     <svg class="icon"><use href="#i-arrow-left" /></svg> Volver a Mi cuenta
@@ -41,4 +43,3 @@ require_once __DIR__ . "/bd.php";
                 </div>
 
                 <?php include __DIR__ . "/mensajes.php"; ?>
-
