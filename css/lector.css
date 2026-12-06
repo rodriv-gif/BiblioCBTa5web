@@ -9,6 +9,10 @@ body {
     width: 18px;
     height: 18px;
 }
+.bell-icon {
+    width: 24px;
+    height: 24px;
+}
 
 /* Encabezado */
 .site-header {
@@ -43,6 +47,24 @@ body {
     }
     .site-header .nav-link.active {
         border-bottom-color: #ffffff;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .site-header .brand-logo {
+        height: 42px;
+    }
+    .site-header .nav-link {
+        border-radius: 8px;
+        padding: 9px 12px;
+    }
+    .site-header .nav-link.active {
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+    .header-user-actions {
+        padding-top: 12px;
+        margin-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
     }
 }
 

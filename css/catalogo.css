@@ -53,6 +53,7 @@
 .filter-pill {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     padding: 6px 18px;
     border: 1px solid var(--border-field);
     border-radius: 999px;
@@ -195,4 +196,107 @@
     background-color: var(--green-main);
     border-color: var(--green-main);
     color: #ffffff;
+}
+
+/* Adaptación exclusiva para celulares sin alterar diseño de escritorio */
+@media (max-width: 575.98px) {
+    .page-title {
+        font-size: 26px;
+    }
+
+    .page-subtitle {
+        font-size: 13.5px;
+        margin-bottom: 16px;
+    }
+
+    .search-card {
+        padding: 16px;
+    }
+
+    .search-box .icon {
+        left: 13px;
+    }
+
+    .search-box .form-control {
+        height: 44px;
+        padding-left: 40px;
+        font-size: 13.5px;
+    }
+
+    .search-box .form-control:focus {
+        padding-left: 39px;
+    }
+
+    .catalog-filters-row {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 14px !important;
+    }
+
+    .filter-group,
+    .filter-cat-group {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 6px !important;
+    }
+
+    .filter-pills-group {
+        width: 100%;
+        display: flex;
+        gap: 8px;
+    }
+
+    .filter-pill {
+        flex: 1;
+        padding: 7px 10px;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .filter-select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .list-title {
+        font-size: 19px;
+    }
+
+    .list-count {
+        font-size: 13px;
+    }
+
+    .book-card {
+        padding: 10px;
+    }
+
+    .book-card-title {
+        font-size: 13.5px;
+    }
+
+    .book-card-author {
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+
+    .status-tag {
+        font-size: 11px;
+        padding: 3px 8px;
+        gap: 4px;
+        white-space: nowrap;
+    }
+
+    .pagination-nav .pagination {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 6px;
+    }
+
+    .pagination-nav .page-link {
+        min-width: 34px;
+        padding: 5px 10px;
+        font-size: 13px;
+        margin: 0 2px;
+    }
 }

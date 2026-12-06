@@ -91,8 +91,10 @@ if ($stmtLibros) {
 
 // Si la petición NO es asíncrona, consulta categorías e imprime el encabezado completo de la página
 if (!$esAjax):
-    $sqlCategorias = "SELECT id_categoria, nombre FROM tblcategorias ORDER BY nombre ASC";
-    $resCategorias = mysqli_query($conexion, $sqlCategorias);
+    $sqlCategorias  = "SELECT id_categoria, nombre FROM tblcategorias ORDER BY nombre ASC";
+    $resCategorias  = mysqli_query($conexion, $sqlCategorias);
+    $verCssLector   = file_exists(__DIR__ . '/css/lector.css') ? filemtime(__DIR__ . '/css/lector.css') : '2';
+    $verCssCatalogo = file_exists(__DIR__ . '/css/catalogo.css') ? filemtime(__DIR__ . '/css/catalogo.css') : '2';
 ?>
 <!doctype html>
 <html lang="es">
@@ -106,8 +108,8 @@ if (!$esAjax):
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="./css/bootstrap.min.css" />
         <link rel="stylesheet" href="./css/estilos.css" />
-        <link rel="stylesheet" href="./css/lector.css" />
-        <link rel="stylesheet" href="./css/catalogo.css" />
+        <link rel="stylesheet" href="./css/lector.css?v=<?= $verCssLector ?>" />
+        <link rel="stylesheet" href="./css/catalogo.css?v=<?= $verCssCatalogo ?>" />
         <link rel="stylesheet" href="./css/footer.css" />
     </head>
 
@@ -138,14 +140,16 @@ if (!$esAjax):
                         />
                     </div>
 
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3">
-                        <div class="d-flex align-items-center flex-wrap gap-2">
+                    <div class="catalog-filters-row d-flex align-items-center justify-content-between flex-wrap gap-3 mt-3">
+                        <div class="filter-group d-flex align-items-center flex-wrap gap-2">
                             <span class="filter-label me-1">Disponibilidad</span>
-                            <a href="catalogo.php?q=<?= urlencode($busqueda) ?>&categoria=<?= $idCategoria ?>&disp=0" data-disp="0" class="filter-pill <?= $soloDisponibles === 0 ? 'active' : '' ?>">Todos</a>
-                            <a href="catalogo.php?q=<?= urlencode($busqueda) ?>&categoria=<?= $idCategoria ?>&disp=1" data-disp="1" class="filter-pill <?= $soloDisponibles === 1 ? 'active' : '' ?>">Solo disponibles</a>
+                            <div class="filter-pills-group d-flex flex-wrap gap-2">
+                                <a href="catalogo.php?q=<?= urlencode($busqueda) ?>&categoria=<?= $idCategoria ?>&disp=0" data-disp="0" class="filter-pill <?= $soloDisponibles === 0 ? 'active' : '' ?>">Todos</a>
+                                <a href="catalogo.php?q=<?= urlencode($busqueda) ?>&categoria=<?= $idCategoria ?>&disp=1" data-disp="1" class="filter-pill <?= $soloDisponibles === 1 ? 'active' : '' ?>">Solo disponibles</a>
+                            </div>
                         </div>
 
-                        <div class="d-flex align-items-center flex-wrap gap-2">
+                        <div class="filter-cat-group d-flex align-items-center flex-wrap gap-2">
                             <label for="categoria" class="filter-label mb-0">Categoría</label>
                             <select name="categoria" id="categoria" class="form-select filter-select">
                                 <option value="0">Todas las categorías</option>
@@ -182,7 +186,7 @@ if (!$esAjax):
                                 <div class="col">
                                     <article class="book-card position-relative h-100">
                                         <?php if ($tienePortada): ?>
-                                            <img src="<?= htmlspecialchars($urlPortadas . $nombrePortada) ?>" alt="<?= htmlspecialchars($libro['titulo_libro']) ?>" class="book-card-cover-img" />
+                                            <img src="<?= htmlspecialchars($urlPortadas . $nombrePortada) ?>" alt="<?= htmlspecialchars($libro['titulo_libro']) ?>" loading="lazy" class="book-card-cover-img" />
                                         <?php else: ?>
                                             <div class="book-card-cover <?= $clasePortada ?>">
                                                 <?= htmlspecialchars($libro['titulo_libro']) ?>
